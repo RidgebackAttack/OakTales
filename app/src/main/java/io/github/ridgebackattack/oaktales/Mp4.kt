@@ -12,11 +12,11 @@ object Mp4 {
 
     fun read(dav: WebDav, path: String, fileSize: Long): Mp3Info {
         val moov = findMoov(dav, path, fileSize) ?: return Mp3Info()
-        return parse(moov.first, moov.second) { from, to -> dav.range(path, from, to) }
+        return parse(moov) { from, to -> dav.range(path, from, to) }
     }
 
     /** Sucht den moov-Block über die Kopfzeilen der obersten Ebene (wenige kleine Anfragen). */
-    private fun findMoov(dav: WebDav, path: String, fileSize: Long): Pair<ByteArray, Long>? {
+    private fun findMoov(dav: WebDav, path: String, fileSize: Long): ByteArray? {
         var pos = 0L
         repeat(32) {
             if (pos + 8 > fileSize) return null
@@ -30,7 +30,7 @@ object Mp4 {
             if (size < header) return null
             if (type == "moov") {
                 if (size > MAX_MOOV) return null
-                return dav.range(path, pos + header, pos + size - 1) to (pos + header)
+                return dav.range(path, pos + header, pos + size - 1)
             }
             pos += size
         }
@@ -62,7 +62,7 @@ object Mp4 {
         box?.let { children(b, it.start, it.end).firstOrNull { c -> c.type == type } }
 
     /** [b]: Inhalt des moov-Blocks; [readFile]: liest Bytes aus der Datei (für die Kapiteltitel der Kapitelspur). */
-    fun parse(b: ByteArray, @Suppress("UNUSED_PARAMETER") moovOffset: Long, readFile: (Long, Long) -> ByteArray): Mp3Info {
+    fun parse(b: ByteArray, readFile: (Long, Long) -> ByteArray): Mp3Info {
         val top = children(b, 0, b.size)
         val mvhd = top.firstOrNull { it.type == "mvhd" }
         val durationMs = mvhd?.let {
@@ -172,11 +172,11 @@ object Mp4 {
         val chunkOffsets = mutableListOf<Long>()
         child(b, stbl, "stco")?.let { s -> for (i in 0 until u32(b, s.start + 4).toInt()) chunkOffsets += u32(b, s.start + 8 + i * 4) }
         child(b, stbl, "co64")?.let { s -> for (i in 0 until u32(b, s.start + 4).toInt()) chunkOffsets += u64(b, s.start + 8 + i * 8) }
-        val stsc = mutableListOf<Triple<Int, Int, Int>>() // erster Chunk (1-basiert), Samples je Chunk
+        val stsc = mutableListOf<Pair<Int, Int>>() // erster Chunk (1-basiert), Samples je Chunk
         child(b, stbl, "stsc")?.let { s ->
             for (i in 0 until u32(b, s.start + 4).toInt()) {
                 val o = s.start + 8 + i * 12
-                stsc += Triple(u32(b, o).toInt(), u32(b, o + 4).toInt(), 0)
+                stsc += u32(b, o).toInt() to u32(b, o + 4).toInt()
             }
         }
         if (sizes.isEmpty() || chunkOffsets.isEmpty()) return emptyList()

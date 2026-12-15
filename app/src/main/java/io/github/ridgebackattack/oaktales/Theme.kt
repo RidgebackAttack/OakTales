@@ -22,6 +22,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -218,7 +219,8 @@ private val tileColors = listOf(
 fun BookCover(book: Book, modifier: Modifier = Modifier, large: Boolean = false, offline: Boolean = false) {
     val shape = RoundedCornerShape(if (large) 28.dp else 18.dp)
     Box(modifier.clip(shape)) {
-        val cover = Library.coverOf(book)
+        // Dateiprüfung nur einmal je Cover, nicht bei jedem Neuzeichnen (beim Scrollen spürbar)
+        val cover = remember(book.coverFile) { Library.coverOf(book) }
         if (cover != null) {
             AsyncImage(
                 model = cover, contentDescription = book.title,

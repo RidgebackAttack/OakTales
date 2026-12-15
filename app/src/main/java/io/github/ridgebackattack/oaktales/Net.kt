@@ -243,7 +243,6 @@ class WebDav(private val root: String) {
         }
     }
 
-    /** Legt einen Ordner an; „existiert schon“ (405) ist in Ordnung. */
     /** Große Datei hochladen, ohne sie in den Speicher zu laden. [onProgress]: bisher gesendete Bytes. */
     fun putFile(path: String, file: java.io.File, onProgress: (Long) -> Unit) {
         val body = object : okhttp3.RequestBody() {
@@ -274,6 +273,7 @@ class WebDav(private val root: String) {
         for (i in parts.indices) mkdir(parts.take(i + 1).joinToString("/"))
     }
 
+    /** Legt einen Ordner an; „existiert schon“ (405) ist in Ordnung. */
     fun mkdir(path: String) {
         client.newCall(req(path).method("MKCOL", null).build()).execute().use { r ->
             if (r.code != 405 && !r.isSuccessful) throw IOException(httpMessage(r.code))

@@ -40,6 +40,10 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay30
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Replay10
 import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material3.AlertDialog
@@ -95,6 +99,19 @@ fun TickWhileVisible() {
     }
 }
 
+/** Sprung-Symbole passend zur eingestellten Sprungweite (für 15 und 60 s gibt es kein eigenes). */
+private fun backIcon(sec: Int) = when (sec) {
+    10 -> Icons.Default.Replay10
+    30 -> Icons.Default.Replay30
+    else -> Icons.Default.Replay
+}
+
+private fun forwardIcon(sec: Int) = when (sec) {
+    10 -> Icons.Default.Forward10
+    30 -> Icons.Default.Forward30
+    else -> Icons.Default.FastForward
+}
+
 /** Was im Player zu einem Zeitpunkt angezeigt wird: aktueller Abschnitt (Kapitel oder Datei). */
 data class Section(val title: String, val index: Int, val count: Int, val track: Int, val startMs: Long, val endMs: Long)
 
@@ -116,7 +133,7 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
     TickWhileVisible()
     val st by PlayerConn.state.collectAsStateLifecycle()
     val books by Library.books.collectAsStateLifecycle()
-    val book = books.firstOrNull { it.id == st.bookId }
+    val book = remember(books, st.bookId) { st.bookId?.let { Library.book(it) } }
     if (book == null) {
         Box(Modifier.fillMaxSize().background(Oak.forest).statusBarsPadding(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -202,7 +219,7 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
             IconButton(onClick = { jumpSection(book, sec, -1, st.posMs) }, modifier = Modifier.size(48.dp * k)) {
                 Icon(Icons.Default.SkipPrevious, stringResource(R.string.prev_chapter), tint = Oak.onDark, modifier = Modifier.size(30.dp * k))
             }
-            RoundButton(Icons.Default.Replay30, stringResource(R.string.skip_back, Settings.skipBackSec), k) { PlayerConn.back() }
+            RoundButton(backIcon(Settings.skipBackSec), stringResource(R.string.skip_back, Settings.skipBackSec), k) { PlayerConn.back() }
             Button(
                 onClick = { PlayerConn.toggle() }, shape = RoundedCornerShape(28.dp * k), contentPadding = PaddingValues(0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Oak.gold, contentColor = Oak.forest),
@@ -214,7 +231,7 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
                     stringResource(if (st.playing) R.string.pause else R.string.play), Modifier.size(40.dp * k),
                 )
             }
-            RoundButton(Icons.Default.Forward30, stringResource(R.string.skip_forward, Settings.skipForwardSec), k) { PlayerConn.forward() }
+            RoundButton(forwardIcon(Settings.skipForwardSec), stringResource(R.string.skip_forward, Settings.skipForwardSec), k) { PlayerConn.forward() }
             IconButton(onClick = { jumpSection(book, sec, 1, st.posMs) }, modifier = Modifier.size(48.dp * k)) {
                 Icon(Icons.Default.SkipNext, stringResource(R.string.next_chapter), tint = Oak.onDark, modifier = Modifier.size(30.dp * k))
             }

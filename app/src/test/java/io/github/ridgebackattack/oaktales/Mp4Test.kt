@@ -25,7 +25,7 @@ class Mp4Test {
         val ilst = box("ilst", box("\u00a9nam", data))
         val meta = box("meta", ByteArray(4), ilst)
         val moov = mvhd + box("udta", meta, box("chpl", chpl))
-        val info = Mp4.parse(moov, 0) { _, _ -> ByteArray(0) }
+        val info = Mp4.parse(moov) { _, _ -> ByteArray(0) }
         assertEquals(7_200_000L, info.durationMs)
         assertEquals("Föhnlage", info.title)
         assertEquals(listOf(0L to "Anfang", 3_600_000L to "Mitte"), info.chapters)

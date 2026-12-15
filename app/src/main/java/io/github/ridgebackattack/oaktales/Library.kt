@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Semaphore
@@ -85,19 +86,41 @@ fun String.ext() = substringAfterLast('.', "").lowercase()
 fun sha1(s: String): String = MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
     .joinToString("") { "%02x".format(it) }
 
-/** Natürliche Sortierung: „Teil 2“ vor „Teil 10“. */
+/**
+ * Natürliche Sortierung: „Teil 2“ vor „Teil 10“, ohne Groß-/Kleinschreibung. Läuft Zeichen für Zeichen
+ * ohne Hilfsobjekte – sie wird beim Sortieren der Bibliothek sehr oft aufgerufen.
+ */
 val naturalOrder = Comparator<String> { a, b ->
-    val ra = Regex("\\d+|\\D+").findAll(a.lowercase()).map { it.value }.toList()
-    val rb = Regex("\\d+|\\D+").findAll(b.lowercase()).map { it.value }.toList()
-    for (i in 0 until minOf(ra.size, rb.size)) {
-        val x = ra[i]
-        val y = rb[i]
-        val c = if (x[0].isDigit() && y[0].isDigit()) (x.toBigInteger().compareTo(y.toBigInteger()))
-        else x.compareTo(y)
-        if (c != 0) return@Comparator c
+    var i = 0
+    var j = 0
+    while (i < a.length && j < b.length) {
+        val ca = a[i]
+        val cb = b[j]
+        if (ca.isDigit() && cb.isDigit()) {
+            // Zahlenblöcke: führende Nullen überspringen, dann zuerst nach Länge, dann Ziffer für Ziffer
+            var si = i; while (si < a.length && a[si] == '0') si++
+            var sj = j; while (sj < b.length && b[sj] == '0') sj++
+            var ei = si; while (ei < a.length && a[ei].isDigit()) ei++
+            var ej = sj; while (ej < b.length && b[ej].isDigit()) ej++
+            val len = (ei - si) - (ej - sj)
+            if (len != 0) return@Comparator len
+            for (k in 0 until ei - si) {
+                val d = a[si + k] - b[sj + k]
+                if (d != 0) return@Comparator d
+            }
+            i = ei
+            j = ej
+        } else {
+            val d = ca.lowercaseChar() - cb.lowercaseChar()
+            if (d != 0) return@Comparator d
+            i++
+            j++
+        }
     }
-    ra.size - rb.size
+    (a.length - i) - (b.length - j)
 }
+
+private val leadingNumber = Regex("^\\s*(\\d{1,3})\\s*(?:[-–._)]\\s*|\\s+)(.+)$")
 
 /** Erhöhen, wenn sich das Einlesen so ändert, dass bekannte Bücher neu gelesen werden müssen. */
 const val SCAN_VERSION = 7
@@ -112,6 +135,14 @@ object Library {
 
     private val _books = MutableStateFlow<List<Book>>(emptyList())
     val books: StateFlow<List<Book>> = _books
+
+    /** Schneller Zugriff nach ID (Wiedergabe, Downloads, Player fragen oft nach einem Buch). */
+    @Volatile private var index: Map<String, Book> = emptyMap()
+
+    private fun publish(list: List<Book>) {
+        index = list.associateBy { it.id }
+        _books.value = list
+    }
 
     private val _scanning = MutableStateFlow(false)
     val scanning: StateFlow<Boolean> = _scanning
@@ -128,7 +159,7 @@ object Library {
         runCatching {
             val lf = json.decodeFromString(LibraryFile.serializer(), file.readText())
             if (lf.folder == folderKey()) {
-                _books.value = lf.books
+                publish(lf.books)
                 scannedAt = lf.scannedAt
             }
         }
@@ -164,15 +195,16 @@ object Library {
     /** Wurden Bücher mit einer älteren Einlese-Logik gelesen (z. B. nach einem Update)? */
     fun outdated(): Boolean = _books.value.any { it.scanVersion < SCAN_VERSION }
 
-    fun book(id: String): Book? = _books.value.firstOrNull { it.id == id }
+    fun book(id: String): Book? = index[id]
 
     fun clear() {
-        _books.value = emptyList()
+        publish(emptyList())
         scannedAt = 0
         file.delete()
         coverDir.listFiles()?.forEach { it.delete() }
     }
 
+    @Synchronized
     private fun save() {
         runCatching {
             val tmp = File(file.path + ".tmp")
@@ -187,8 +219,7 @@ object Library {
      */
     suspend fun scan(markNew: Boolean = true): List<Book> = withContext(Dispatchers.IO) {
         val dav = Settings.webDav() ?: return@withContext emptyList()
-        if (_scanning.value) return@withContext emptyList()
-        _scanning.value = true
+        if (!_scanning.compareAndSet(false, true)) return@withContext emptyList()
         _error.value = null
         try {
             val old = _books.value.associateBy { it.id }
@@ -216,7 +247,7 @@ object Library {
                     }
                 }.awaitAll()
             }.distinctBy { it.id }
-            _books.value = result.sortedWith(compareBy<Book, String>(naturalOrder) { it.title })
+            publish(result.sortedWith(compareBy<Book, String>(naturalOrder) { it.title }))
             scannedAt = System.currentTimeMillis()
             save()
             // Nicht mehr gebrauchte Cover aufräumen
@@ -307,7 +338,7 @@ object Library {
 
     /** „15 Titel“, „15 - Titel“, „015. Titel“ → (15, „Titel“); ohne Nummer (0, Name). */
     fun splitNumber(name: String): Pair<Int, String> {
-        val m = Regex("^\\s*(\\d{1,3})\\s*(?:[-–._)]\\s*|\\s+)(.+)$").find(name) ?: return 0 to name
+        val m = leadingNumber.find(name) ?: return 0 to name
         return (m.groupValues[1].toIntOrNull() ?: 0) to m.groupValues[2].trim()
     }
 
@@ -424,7 +455,8 @@ object Library {
         val t = b.tracks.getOrNull(track) ?: return
         if (kotlin.math.abs(t.durationMs - durationMs) < 2000) return
         val nb = b.copy(tracks = b.tracks.toMutableList().also { it[track] = t.copy(durationMs = durationMs) })
-        _books.value = list.toMutableList().also { it[i] = nb }
-        save()
+        publish(list.toMutableList().also { it[i] = nb })
+        // Wird vom Player (Hauptthread) aufgerufen: Schreiben im Hintergrund
+        App.scope.launch(Dispatchers.IO) { save() }
     }
 }

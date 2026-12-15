@@ -232,7 +232,6 @@ fun SettingsScreen(addFolder: () -> Unit, onLogout: () -> Unit) {
         confirmButton = {
             TextButton(onClick = {
                 confirmDelete = false
-                Library.books.value.forEach { Downloads.delete(it.id) }
                 Downloads.deleteAll()
             }) { Text(stringResource(R.string.delete)) }
         },

@@ -1,0 +1,10 @@
+• Mehrere Hörbuch-Ordner
+• Reihen-Übersicht je Autor; am Buchende „Weiter mit Band …“ (auf Wunsch automatisch)
+• Neue Bücher werden markiert und auf Wunsch gemeldet
+• Offline-Vorrat: aktuelles Buch und nächsten Band selbst laden, Gehörtes wieder entfernen
+• Teilen → „In OakTales ablegen“ lädt Hörbücher in die Nextcloud hoch
+• Rücksprung beim Fortsetzen je nach Pausenlänge
+• Kapitel und Angaben aus M4B/M4A-Dateien
+• ±30-s-Symbole in der Benachrichtigung
+• Tablet quer: Bibliothek und Player nebeneinander
+• Schneller beim Sortieren und Scrollen großer Bibliotheken, diverse Fehler behoben

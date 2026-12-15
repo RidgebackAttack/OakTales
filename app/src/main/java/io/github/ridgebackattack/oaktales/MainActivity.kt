@@ -241,7 +241,7 @@ private fun EndSheet() {
 private fun MiniPlayer(onOpen: () -> Unit) {
     val st by PlayerConn.state.collectAsStateLifecycle()
     val books by Library.books.collectAsStateLifecycle()
-    val book = books.firstOrNull { it.id == st.bookId } ?: return
+    val book = remember(books, st.bookId) { st.bookId?.let { Library.book(it) } } ?: return
     TickWhileVisible()
     val frac = if (book.durationMs > 0) (book.absolute(st.track, st.posMs).toFloat() / book.durationMs).coerceIn(0f, 1f) else 0f
     Surface(onClick = onOpen, color = Oak.forest, contentColor = Oak.onDark) {
@@ -277,10 +277,12 @@ private fun AllBookmarksScreen(openPlayer: () -> Unit) {
     val ctx = LocalContext.current
     val progress by Progress.data.collectAsStateLifecycle()
     val books by Library.books.collectAsStateLifecycle()
-    var edit by androidx.compose.runtime.remember { mutableStateOf<Pair<Book, Bookmark>?>(null) }
-    val groups = progress.bookmarks.filter { !it.deleted }.groupBy { it.bookId }
-        .mapNotNull { (id, l) -> books.firstOrNull { it.id == id }?.let { it to l.sortedWith(compareBy({ m -> m.track }, { m -> m.posMs })) } }
-        .sortedWith(compareBy<Pair<Book, List<Bookmark>>, String>(naturalOrder) { it.first.title })
+    var edit by remember { mutableStateOf<Pair<Book, Bookmark>?>(null) }
+    val groups = remember(progress.bookmarks, books) {
+        progress.bookmarks.filter { !it.deleted }.groupBy { it.bookId }
+            .mapNotNull { (id, l) -> Library.book(id)?.let { it to l.sortedWith(compareBy({ m -> m.track }, { m -> m.posMs })) } }
+            .sortedWith(compareBy<Pair<Book, List<Bookmark>>, String>(naturalOrder) { it.first.title })
+    }
     androidx.compose.foundation.lazy.LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(20.dp),

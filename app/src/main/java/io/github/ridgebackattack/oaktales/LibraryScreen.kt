@@ -93,20 +93,27 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
     val sort by Sorting.options.collectAsStateLifecycle()
 
     val offline = remember(books, dlChanged) { books.filter { Downloads.isOffline(it) }.map { it.id }.toSet() }
-    val shown = books.filter { b ->
-        val st = statusOf(b, progress.books[b.id])
-        val f = when (filter) {
-            Filter.ALL -> true
-            Filter.STARTED -> st.started && !st.finished
-            Filter.NEW -> Library.isNew(b, progress.books[b.id])
-            Filter.OFFLINE -> b.id in offline
+    // Filtern und Sortieren nur, wenn sich etwas davon ändert – der Hörstand ändert sich beim Hören alle paar Sekunden
+    val shown = remember(books, progress.books, offline, filter, query) {
+        books.filter { b ->
+            val p = progress.books[b.id]
+            val st = statusOf(b, p)
+            val f = when (filter) {
+                Filter.ALL -> true
+                Filter.STARTED -> st.started && !st.finished
+                Filter.NEW -> Library.isNew(b, p)
+                Filter.OFFLINE -> b.id in offline
+            }
+            f && (query.isBlank() || b.title.contains(query, true) || b.author.contains(query, true))
         }
-        f && (query.isBlank() || b.title.contains(query, true) || b.author.contains(query, true))
     }
-    val newCount = books.count { Library.isNew(it, progress.books[it.id]) }
-    val current = progress.books.entries.filter { !it.value.finished && it.value.updatedAt > 0 }
-        .sortedByDescending { it.value.updatedAt }
-        .firstNotNullOfOrNull { e -> books.firstOrNull { it.id == e.key } }
+    val rows = remember(shown, sort, progress.books) { arrange(shown, sort, progress.books) }
+    val newCount = remember(books, progress.books) { books.count { Library.isNew(it, progress.books[it.id]) } }
+    val current = remember(books, progress.books) {
+        progress.books.entries.filter { !it.value.finished && it.value.updatedAt > 0 }
+            .sortedByDescending { it.value.updatedAt }
+            .firstNotNullOfOrNull { e -> Library.book(e.key) }
+    }
 
     Column(Modifier.fillMaxSize()) {
         // Kopfzeile
@@ -186,7 +193,7 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
                         EmptyLibrary(scanning, error, books.isEmpty())
                     }
                 }
-                arrange(shown, sort, progress.books).forEachIndexed { i, it ->
+                rows.forEachIndexed { i, it ->
                     when (it) {
                         is LibItem.Header -> item(key = "h$i", span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
