@@ -1,0 +1,2 @@
+• Player im Querformat (z. B. Auto-Display): großes Cover links, größere Tasten rechts
+• „Nach Autor gruppieren“ ist ab Werk eingeschaltet (einmalig auch bei bestehenden Installationen)

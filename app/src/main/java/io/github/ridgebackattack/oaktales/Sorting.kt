@@ -10,7 +10,7 @@ enum class SortBy { TITLE, AUTHOR, RECENT, ADDED, LENGTH }
 data class SortOptions(
     val by: SortBy = SortBy.AUTHOR,
     val descending: Boolean = false,
-    val groupByAuthor: Boolean = false,
+    val groupByAuthor: Boolean = true,
     /** true: „Nachname, Vorname“ (Fontane, Theodor) – false: „Vorname Nachname“ (Theodor Fontane) */
     val lastNameFirst: Boolean = true,
 )
@@ -24,7 +24,7 @@ object Sorting {
         _opts.value = SortOptions(
             by = runCatching { SortBy.valueOf(sp.getString("sortBy", "AUTHOR")!!) }.getOrDefault(SortBy.AUTHOR),
             descending = sp.getBoolean("sortDesc", false),
-            groupByAuthor = sp.getBoolean("sortGroup", false),
+            groupByAuthor = sp.getBoolean("sortGroup2", true),
             lastNameFirst = sp.getBoolean("sortLastFirst", true),
         )
     }
@@ -34,7 +34,7 @@ object Sorting {
         ctx.getSharedPreferences("oaktales", Context.MODE_PRIVATE).edit {
             putString("sortBy", o.by.name)
             putBoolean("sortDesc", o.descending)
-            putBoolean("sortGroup", o.groupByAuthor)
+            putBoolean("sortGroup2", o.groupByAuthor)
             putBoolean("sortLastFirst", o.lastNameFirst)
         }
     }

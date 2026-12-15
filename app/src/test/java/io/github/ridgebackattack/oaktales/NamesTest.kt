@@ -24,9 +24,9 @@ class NamesTest {
     fun sortByLastName() {
         fun b(t: String, a: String) = Book(id = t, title = t, author = a, tracks = emptyList())
         val books = listOf(b("Faust", "Johann Wolfgang von Goethe"), b("Effi Briest", "Theodor Fontane"), b("Ohne", ""), b("Märchen", "Brüder Grimm"))
-        val byLast = arrange(books, SortOptions(SortBy.AUTHOR, lastNameFirst = true), emptyMap()).map { (it as LibItem.Item).book.title }
+        val byLast = arrange(books, SortOptions(SortBy.AUTHOR, groupByAuthor = false, lastNameFirst = true), emptyMap()).map { (it as LibItem.Item).book.title }
         assertEquals(listOf("Effi Briest", "Faust", "Märchen", "Ohne"), byLast)
-        val byFirst = arrange(books, SortOptions(SortBy.AUTHOR, lastNameFirst = false), emptyMap()).map { (it as LibItem.Item).book.title }
+        val byFirst = arrange(books, SortOptions(SortBy.AUTHOR, groupByAuthor = false, lastNameFirst = false), emptyMap()).map { (it as LibItem.Item).book.title }
         assertEquals(listOf("Märchen", "Faust", "Effi Briest", "Ohne"), byFirst)
     }
 }
@@ -44,7 +44,7 @@ class VolumeTest {
     @Test
     fun sortsVolumesWithinAuthor() {
         fun b(t: String, i: Int) = Book(id = t, title = t, author = "Theodor Storm", tracks = emptyList(), series = "Reihe", seriesIndex = i)
-        val r = arrange(listOf(b("Zehn", 10), b("Zwei", 2), b("Eins", 1)), SortOptions(SortBy.AUTHOR), emptyMap())
+        val r = arrange(listOf(b("Zehn", 10), b("Zwei", 2), b("Eins", 1)), SortOptions(SortBy.AUTHOR, groupByAuthor = false), emptyMap())
             .map { (it as LibItem.Item).book.title }
         assertEquals(listOf("Eins", "Zwei", "Zehn"), r)
     }

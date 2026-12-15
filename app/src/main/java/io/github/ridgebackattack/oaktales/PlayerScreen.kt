@@ -78,6 +78,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
 import kotlinx.coroutines.delay
 
 /** Während der Bildschirm sichtbar ist, die Position regelmäßig abfragen. */
@@ -137,97 +140,146 @@ fun PlayerScreen(onClose: () -> Unit, openChapters: () -> Unit) {
     val shownPos = if (dragging) (dragValue * secLen).toLong() else inSection
     val bookLeft = (book.durationMs - book.absolute(st.track, st.posMs)).coerceAtLeast(0)
 
-    Column(
-        Modifier.fillMaxSize().background(Oak.forest).statusBarsPadding().navigationBarsPadding()
-            .padding(horizontal = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onClose) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.close), tint = Oak.onDark) }
-            Text(
-                stringResource(R.string.now_playing).uppercase(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelMedium, color = Oak.outline,
-            )
-            IconButton(onClick = { if (!offline && dl?.running != true) Downloads.start(book.id) }) {
-                when {
-                    dl?.running == true -> CircularProgressIndicator(
-                        progress = { dl!!.progress }, color = Oak.gold, trackColor = Oak.leaf,
-                        modifier = Modifier.size(24.dp), strokeWidth = 3.dp,
-                    )
-                    offline -> Icon(Icons.Default.DownloadDone, stringResource(R.string.offline_available), tint = Oak.gold)
-                    else -> Icon(Icons.Default.Download, stringResource(R.string.download_short), tint = Oak.onDark)
-                }
+    val downloadButton: @Composable () -> Unit = {
+        IconButton(onClick = { if (!offline && dl?.running != true) Downloads.start(book.id) }, modifier = Modifier.size(56.dp)) {
+            when {
+                dl?.running == true -> CircularProgressIndicator(
+                    progress = { dl!!.progress }, color = Oak.gold, trackColor = Oak.leaf,
+                    modifier = Modifier.size(24.dp), strokeWidth = 3.dp,
+                )
+                offline -> Icon(Icons.Default.DownloadDone, stringResource(R.string.offline_available), tint = Oak.gold)
+                else -> Icon(Icons.Default.Download, stringResource(R.string.download_short), tint = Oak.onDark)
             }
         }
-        Spacer(Modifier.height(8.dp))
-        BookCover(book, Modifier.weight(1f, fill = false).widthIn(max = 320.dp).aspectRatio(1f), large = true)
-        Spacer(Modifier.height(24.dp))
+    }
+    val titles: @Composable (Boolean) -> Unit = { big ->
         Column(Modifier.fillMaxWidth()) {
             Text(
-                sec.title, style = MaterialTheme.typography.headlineSmall, color = Oak.onDark,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                sec.title, style = if (big) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
+                color = Oak.onDark, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             Text(
                 listOf(book.title, book.author).filter { it.isNotEmpty() }.distinct().joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium, color = Oak.mintLight, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = if (big) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
+                color = Oak.mintLight, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        Spacer(Modifier.height(12.dp))
-        Slider(
-            value = sliderValue,
-            onValueChange = { dragging = true; dragValue = it },
-            onValueChangeFinished = {
-                PlayerConn.seekTo(sec.track, sec.startMs + (dragValue * secLen).toLong())
-                dragging = false
-            },
-            colors = SliderDefaults.colors(thumbColor = Oak.gold, activeTrackColor = Oak.gold, inactiveTrackColor = Oak.leaf),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Row(Modifier.fillMaxWidth()) {
-            Text(clock(shownPos), style = MaterialTheme.typography.labelMedium, color = Oak.mintLight)
-            Spacer(Modifier.weight(1f))
-            Text(
-                stringResource(R.string.left_in_section, clock(secLen - shownPos)),
-                style = MaterialTheme.typography.labelMedium, color = Oak.mintLight,
+    }
+    val bookLeftText = if (book.durationMs > 0)
+        stringResource(R.string.left_in_book, duration((bookLeft / st.speed.coerceAtLeast(0.5f)).toLong())) else ""
+    val slider: @Composable (Boolean) -> Unit = { wide ->
+        Column(Modifier.fillMaxWidth()) {
+            Slider(
+                value = sliderValue,
+                onValueChange = { dragging = true; dragValue = it },
+                onValueChangeFinished = {
+                    PlayerConn.seekTo(sec.track, sec.startMs + (dragValue * secLen).toLong())
+                    dragging = false
+                },
+                colors = SliderDefaults.colors(thumbColor = Oak.gold, activeTrackColor = Oak.gold, inactiveTrackColor = Oak.leaf),
+                modifier = Modifier.fillMaxWidth(),
             )
-        }
-        if (book.durationMs > 0) Text(
-            stringResource(R.string.left_in_book, duration((bookLeft / st.speed.coerceAtLeast(0.5f)).toLong())),
-            style = MaterialTheme.typography.labelSmall, color = Oak.outline, modifier = Modifier.padding(top = 2.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { jumpSection(book, sec, -1, st.posMs) }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.SkipPrevious, stringResource(R.string.prev_chapter), tint = Oak.onDark, modifier = Modifier.size(30.dp))
+            val style = if (wide) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
+            Row(Modifier.fillMaxWidth()) {
+                Text(clock(shownPos), style = style, color = Oak.mintLight)
+                Spacer(Modifier.weight(1f))
+                if (wide && bookLeftText.isNotEmpty()) {
+                    Text(bookLeftText, style = style, color = Oak.outline)
+                    Spacer(Modifier.weight(1f))
+                }
+                Text(stringResource(R.string.left_in_section, clock(secLen - shownPos)), style = style, color = Oak.mintLight)
             }
-            RoundButton(Icons.Default.Replay30, stringResource(R.string.skip_back, Settings.skipBackSec)) { PlayerConn.back() }
+            if (!wide && bookLeftText.isNotEmpty()) Text(
+                bookLeftText, style = MaterialTheme.typography.labelSmall, color = Oak.outline,
+                modifier = Modifier.padding(top = 2.dp).align(Alignment.CenterHorizontally),
+            )
+        }
+    }
+    val controls: @Composable (Float) -> Unit = { k ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { jumpSection(book, sec, -1, st.posMs) }, modifier = Modifier.size(48.dp * k)) {
+                Icon(Icons.Default.SkipPrevious, stringResource(R.string.prev_chapter), tint = Oak.onDark, modifier = Modifier.size(30.dp * k))
+            }
+            RoundButton(Icons.Default.Replay30, stringResource(R.string.skip_back, Settings.skipBackSec), k) { PlayerConn.back() }
             Button(
-                onClick = { PlayerConn.toggle() }, shape = RoundedCornerShape(28.dp), contentPadding = PaddingValues(0.dp),
+                onClick = { PlayerConn.toggle() }, shape = RoundedCornerShape(28.dp * k), contentPadding = PaddingValues(0.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Oak.gold, contentColor = Oak.forest),
-                modifier = Modifier.size(84.dp),
+                modifier = Modifier.size(84.dp * k),
             ) {
-                if (st.buffering && !st.playing) CircularProgressIndicator(Modifier.size(32.dp), color = Oak.forest, strokeWidth = 3.dp)
+                if (st.buffering && !st.playing) CircularProgressIndicator(Modifier.size(32.dp * k), color = Oak.forest, strokeWidth = 3.dp)
                 else Icon(
                     if (st.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    stringResource(if (st.playing) R.string.pause else R.string.play), Modifier.size(40.dp),
+                    stringResource(if (st.playing) R.string.pause else R.string.play), Modifier.size(40.dp * k),
                 )
             }
-            RoundButton(Icons.Default.Forward30, stringResource(R.string.skip_forward, Settings.skipForwardSec)) { PlayerConn.forward() }
-            IconButton(onClick = { jumpSection(book, sec, 1, st.posMs) }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Default.SkipNext, stringResource(R.string.next_chapter), tint = Oak.onDark, modifier = Modifier.size(30.dp))
+            RoundButton(Icons.Default.Forward30, stringResource(R.string.skip_forward, Settings.skipForwardSec), k) { PlayerConn.forward() }
+            IconButton(onClick = { jumpSection(book, sec, 1, st.posMs) }, modifier = Modifier.size(48.dp * k)) {
+                Icon(Icons.Default.SkipNext, stringResource(R.string.next_chapter), tint = Oak.onDark, modifier = Modifier.size(30.dp * k))
             }
         }
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    }
+    val actions: @Composable (Boolean) -> Unit = { wide ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 8.dp)) {
             val sleepLeft = if (st.sleepAt > 0) (st.sleepAt - System.currentTimeMillis()).coerceAtLeast(0) else 0
-            ActionTile(null, speedLabel(st.speed), stringResource(R.string.speed), Modifier.weight(1f)) { showSpeed = true }
+            ActionTile(null, speedLabel(st.speed), stringResource(R.string.speed), Modifier.weight(1f), wide = wide) { showSpeed = true }
             ActionTile(
                 Icons.Default.Bedtime, if (st.sleepAt > 0) clock(sleepLeft) else null,
-                stringResource(R.string.sleep_timer), Modifier.weight(1f), active = st.sleepAt > 0,
+                stringResource(R.string.sleep_timer), Modifier.weight(1f), active = st.sleepAt > 0, wide = wide,
             ) { showSleep = true }
-            ActionTile(Icons.AutoMirrored.Filled.List, null, stringResource(R.string.chapters), Modifier.weight(1f)) { openChapters() }
-            ActionTile(Icons.Default.BookmarkBorder, null, stringResource(R.string.bookmark_add), Modifier.weight(1f)) {
+            ActionTile(Icons.AutoMirrored.Filled.List, null, stringResource(R.string.chapters), Modifier.weight(1f), wide = wide) { openChapters() }
+            ActionTile(Icons.Default.BookmarkBorder, null, stringResource(R.string.bookmark_add), Modifier.weight(1f), wide = wide) {
                 bookmarkAt = st.track to st.posMs
+            }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize().background(Oak.forest).statusBarsPadding().navigationBarsPadding()) {
+        // Querformat (z. B. Auto-Display): Cover links über die ganze Höhe, Steuerung rechts
+        if (maxWidth > maxHeight * 1.3f) {
+            Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+                Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
+                    BookCover(book, Modifier.fillMaxSize(), large = true)
+                    IconButton(
+                        onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).size(52.dp),
+                        colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0x990F1F18), contentColor = Oak.onDark),
+                    ) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.close), Modifier.size(30.dp)) }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                stringResource(R.string.now_playing).uppercase(),
+                                style = MaterialTheme.typography.labelLarge, color = Oak.outline,
+                            )
+                            titles(true)
+                        }
+                        downloadButton()
+                    }
+                    slider(true)
+                    controls(1.25f)
+                    actions(true)
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onClose) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.close), tint = Oak.onDark) }
+                    Text(
+                        stringResource(R.string.now_playing).uppercase(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+                        style = MaterialTheme.typography.labelMedium, color = Oak.outline,
+                    )
+                    downloadButton()
+                }
+                Spacer(Modifier.height(8.dp))
+                BookCover(book, Modifier.weight(1f, fill = false).widthIn(max = 420.dp).aspectRatio(1f), large = true)
+                Spacer(Modifier.height(24.dp))
+                titles(false)
+                Spacer(Modifier.height(12.dp))
+                slider(false)
+                Spacer(Modifier.height(16.dp))
+                controls(1f)
+                Spacer(Modifier.height(24.dp))
+                Box(Modifier.padding(bottom = 16.dp)) { actions(false) }
             }
         }
     }
@@ -259,21 +311,33 @@ private fun jumpSection(b: Book, sec: Section, dir: Int, pos: Long) {
 }
 
 @Composable
-private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+private fun RoundButton(icon: ImageVector, label: String, k: Float = 1f, onClick: () -> Unit) {
     IconButton(
-        onClick = onClick, modifier = Modifier.size(60.dp),
+        onClick = onClick, modifier = Modifier.size(60.dp * k),
         colors = IconButtonDefaults.iconButtonColors(containerColor = Oak.canopy, contentColor = Oak.onDark),
-    ) { Icon(icon, label, Modifier.size(30.dp)) }
+    ) { Icon(icon, label, Modifier.size(30.dp * k)) }
 }
 
 @Composable
-private fun ActionTile(icon: ImageVector?, big: String?, label: String, modifier: Modifier, active: Boolean = false, onClick: () -> Unit) {
+private fun ActionTile(
+    icon: ImageVector?, big: String?, label: String, modifier: Modifier,
+    active: Boolean = false, wide: Boolean = false, onClick: () -> Unit,
+) {
     Surface(
         onClick = onClick, shape = RoundedCornerShape(18.dp),
         color = if (active) Oak.canopy else Oak.forestDeep, contentColor = Oak.onDark,
         modifier = modifier.heightIn(min = 64.dp),
     ) {
-        Column(
+        // Breit: Symbol und Beschriftung nebeneinander (größer, gut im Auto zu treffen)
+        if (wide) Row(
+            Modifier.padding(horizontal = 8.dp, vertical = 14.dp), horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (big != null) Text(big, style = MaterialTheme.typography.titleMedium, color = if (active) Oak.gold else Oak.onDark)
+            else if (icon != null) Icon(icon, null, Modifier.size(24.dp))
+            Spacer(Modifier.size(10.dp))
+            Text(label, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        } else Column(
             Modifier.padding(vertical = 10.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
