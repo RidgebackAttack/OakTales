@@ -275,7 +275,7 @@ fun BookSheet(b: Book, onDismiss: () -> Unit, openPlayer: () -> Unit) {
             Button(
                 onClick = { scope.launch { PlayerConn.play(ctx, b); onDismiss(); openPlayer() } },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Oak.forest, contentColor = Oak.onDark),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface),
             ) {
                 Icon(Icons.Default.PlayArrow, null)
                 Spacer(Modifier.width(8.dp))

@@ -291,7 +291,7 @@ fun FolderPickerScreen(initial: String, onBack: () -> Unit, onPick: (String) -> 
                 Button(
                     onClick = { onPick(path) }, enabled = !loading && error == null,
                     modifier = Modifier.fillMaxWidth().height(56.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Oak.forest, contentColor = Oak.onDark),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.inverseSurface, contentColor = MaterialTheme.colorScheme.inverseOnSurface),
                 ) { Text(stringResource(R.string.use_this_folder)) }
             }
         }

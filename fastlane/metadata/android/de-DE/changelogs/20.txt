@@ -1,0 +1,1 @@
+Bessere Lesbarkeit im Dunkelmodus: Ordnerwahl, Kapitelliste und Knöpfe hatten teils dunkle Schrift auf dunklem Grund.
