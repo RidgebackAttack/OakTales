@@ -1,0 +1,1 @@
+Reihen richtig sortiert: Die Nummer im Dateinamen („01 Föhnlage.mp3“) bzw. die Tracknummer im Tag gilt als Band-Nummer, auch wenn jeder Roman in einem eigenen Ordner liegt.

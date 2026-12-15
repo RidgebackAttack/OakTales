@@ -96,7 +96,7 @@ val naturalOrder = Comparator<String> { a, b ->
 }
 
 /** Erhöhen, wenn sich das Einlesen so ändert, dass bekannte Bücher neu gelesen werden müssen. */
-const val SCAN_VERSION = 4
+const val SCAN_VERSION = 5
 
 object Library {
     private lateinit var file: File
@@ -313,13 +313,19 @@ object Library {
                 // oft der Reihenname und taugt dann nicht als Titel
                 val t = (info.title ?: info.album)?.let { splitNumber(it).second }
                 if (!t.isNullOrBlank()) book = book.copy(title = t)
-                if (book.seriesIndex == 0 && info.track > 0 && book.series.isNotEmpty()) book = book.copy(seriesIndex = info.track)
                 // Ordner war die Reihe, nicht der Autor: Autor aus dem Tag nehmen
                 if (!info.artist.isNullOrBlank() && book.series.isNotEmpty() && book.author == book.series &&
                     !info.artist.equals(book.series, ignoreCase = true)
                 ) book = book.copy(author = info.artist)
             }
             if (book.author.isEmpty() && !info.artist.isNullOrBlank()) book = book.copy(author = info.artist)
+        }
+        // Band-Nummer eines Buchs aus einer Datei: Nummer im Dateinamen („01 Föhnlage.mp3“), sonst Tracknummer
+        // im Tag – egal ob die Datei lose oder in einem eigenen Ordner liegt
+        if (book.seriesIndex == 0 && book.tracks.size == 1) {
+            val fromName = splitNumber(book.tracks[0].path.substringAfterLast('/').substringBeforeLast('.')).first
+            val n = if (fromName > 0) fromName else firstInfo?.track ?: 0
+            if (n > 0) book = book.copy(seriesIndex = n)
         }
         // Reihe heißt wie der Autor: dann ist es nur der Autorenordner
         if (book.series.equals(book.author, ignoreCase = true)) book = book.copy(series = "")
