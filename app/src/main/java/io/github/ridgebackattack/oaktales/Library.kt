@@ -47,6 +47,9 @@ data class Book(
     val chapterSrc: String = "",
     /** Mit welcher Version der Einlese-Logik das Buch gelesen wurde (höher = neu einlesen). */
     val scanVersion: Int = 0,
+    /** Reihe (Ordnername) und Band-Nummer, z. B. aus „15 Titel.mp3“ oder der Tracknummer im Tag */
+    val series: String = "",
+    val seriesIndex: Int = 0,
 ) {
     val durationMs: Long get() = tracks.sumOf { it.durationMs }
     val sizeBytes: Long get() = tracks.sumOf { it.size }
@@ -93,7 +96,7 @@ val naturalOrder = Comparator<String> { a, b ->
 }
 
 /** Erhöhen, wenn sich das Einlesen so ändert, dass bekannte Bücher neu gelesen werden müssen. */
-const val SCAN_VERSION = 2
+const val SCAN_VERSION = 3
 
 object Library {
     private lateinit var file: File
@@ -213,7 +216,8 @@ object Library {
         val authorHere = if (isRoot) "" else path.substringAfterLast('/')
         for (a in audio) {
             val base = a.name.substringBeforeLast('.')
-            val (author, title) = splitName(base, authorHere)
+            val (num, rest) = splitNumber(base)
+            val (author, title) = splitName(rest, authorHere)
             // Bild gleichen Namens neben der Datei („Buch.mp3“ + „Buch.jpg“)
             val side = entries.firstOrNull { !it.isDir && it.name.ext() in IMAGES && it.name.substringBeforeLast('.') == base }
             val chap = entries.firstOrNull { !it.isDir && (it.name == "$base.chapters.txt" || it.name == "$base.cue") }
@@ -222,6 +226,7 @@ object Library {
                 tracks = listOf(Track(a.path, a.size, title, etag = a.etag)),
                 coverFile = side?.let { "remote:" + it.path } ?: "",
                 chapterSrc = chap?.let { it.path + "|" + it.etag } ?: "",
+                series = authorHere, seriesIndex = num,
                 modified = a.modified,
             )
         }
@@ -237,7 +242,7 @@ object Library {
         val audio = files.filter { it.name.ext() in AUDIO }
             .sortedWith(compareBy<DavEntry, String>(naturalOrder) { it.path.substringBeforeLast('/') }
                 .thenBy(naturalOrder) { it.name })
-        val name = path.substringAfterLast('/')
+        val (num, name) = splitNumber(path.substringAfterLast('/'))
         val (author, title) = splitName(name, parentName)
         val image = files.filter { it.name.ext() in IMAGES }.minByOrNull {
             val n = it.name.lowercase()
@@ -253,7 +258,14 @@ object Library {
             tracks = audio.map { Track(it.path, it.size, it.name.substringBeforeLast('.'), etag = it.etag) },
             coverFile = image?.let { "remote:" + it.path } ?: "",
             modified = audio.maxOfOrNull { it.modified } ?: 0,
+            series = parentName, seriesIndex = num,
         )
+    }
+
+    /** „15 Titel“, „15 - Titel“, „015. Titel“ → (15, „Titel“); ohne Nummer (0, Name). */
+    fun splitNumber(name: String): Pair<Int, String> {
+        val m = Regex("^\\s*(\\d{1,3})\\s*(?:[-–._)]\\s*|\\s+)(.+)$").find(name) ?: return 0 to name
+        return (m.groupValues[1].toIntOrNull() ?: 0) to m.groupValues[2].trim()
     }
 
     /** „Autor - Titel“ aufteilen; sonst Autor aus dem übergeordneten Ordner. */
@@ -299,12 +311,20 @@ object Library {
         }
         firstInfo?.let { info ->
             if (b.tracks.size == 1) {
-                // Einzeldatei: Titel aus dem Tag (Album passt bei Hörbüchern oft besser als der Titel)
-                val t = info.album ?: info.title
+                // Einzeldatei: Titel aus dem Tag (ohne vorangestellte Band-Nummer); das Album ist bei Reihen
+                // oft der Reihenname und taugt dann nicht als Titel
+                val t = (info.title ?: info.album)?.let { splitNumber(it).second }
                 if (!t.isNullOrBlank()) book = book.copy(title = t)
+                if (book.seriesIndex == 0 && info.track > 0 && book.series.isNotEmpty()) book = book.copy(seriesIndex = info.track)
+                // Ordner war die Reihe, nicht der Autor: Autor aus dem Tag nehmen
+                if (!info.artist.isNullOrBlank() && book.series.isNotEmpty() && book.author == book.series &&
+                    !info.artist.equals(book.series, ignoreCase = true)
+                ) book = book.copy(author = info.artist)
             }
             if (book.author.isEmpty() && !info.artist.isNullOrBlank()) book = book.copy(author = info.artist)
         }
+        // Reihe heißt wie der Autor: dann ist es nur der Autorenordner
+        if (book.series.equals(book.author, ignoreCase = true)) book = book.copy(series = "")
         // Mehrteiler ohne eigene Kapitel: jede Datei ist ein Kapitel
         if (book.chapters.isEmpty() && book.tracks.size > 1) {
             book = book.copy(chapters = book.tracks.mapIndexed { i, t -> Chapter(t.title, i, 0) })

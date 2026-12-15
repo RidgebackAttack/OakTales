@@ -85,7 +85,8 @@ fun arrange(books: List<Book>, o: SortOptions, progress: Map<String, BookProgres
     val authorKey = { b: Book -> Names.key(Names.parse(b.author), o.lastNameFirst) }
     var cmp: Comparator<Book> = when (o.by) {
         SortBy.TITLE -> byTitle
-        SortBy.AUTHOR -> noAuthorLast.then(compareBy(naturalOrder, authorKey)).then(byTitle)
+        SortBy.AUTHOR -> noAuthorLast.then(compareBy(naturalOrder, authorKey))
+            .then(compareBy<Book, String>(naturalOrder) { it.series }).then(compareBy<Book> { it.seriesIndex }).then(byTitle)
         SortBy.RECENT -> compareByDescending<Book> { progress[it.id]?.updatedAt ?: 0L }.then(byTitle)
         SortBy.ADDED -> compareByDescending<Book> { it.modified }.then(byTitle)
         SortBy.LENGTH -> compareBy<Book> { it.durationMs }.then(byTitle)

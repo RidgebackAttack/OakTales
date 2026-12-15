@@ -30,3 +30,22 @@ class NamesTest {
         assertEquals(listOf("Märchen", "Faust", "Effi Briest", "Ohne"), byFirst)
     }
 }
+
+class VolumeTest {
+    @Test
+    fun splitNumber() {
+        assertEquals(15 to "Der Titel", Library.splitNumber("15 Der Titel"))
+        assertEquals(3 to "Titel", Library.splitNumber("03 - Titel"))
+        assertEquals(7 to "Titel", Library.splitNumber("007. Titel"))
+        assertEquals(0 to "1984", Library.splitNumber("1984"))
+        assertEquals(0 to "Effi Briest", Library.splitNumber("Effi Briest"))
+    }
+
+    @Test
+    fun sortsVolumesWithinAuthor() {
+        fun b(t: String, i: Int) = Book(id = t, title = t, author = "Theodor Storm", tracks = emptyList(), series = "Reihe", seriesIndex = i)
+        val r = arrange(listOf(b("Zehn", 10), b("Zwei", 2), b("Eins", 1)), SortOptions(SortBy.AUTHOR), emptyMap())
+            .map { (it as LibItem.Item).book.title }
+        assertEquals(listOf("Eins", "Zwei", "Zehn"), r)
+    }
+}

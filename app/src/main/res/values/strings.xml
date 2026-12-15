@@ -137,4 +137,5 @@
     <string name="group_by_author">Group by author</string>
     <string name="group_by_author_hint">A heading for each author</string>
     <string name="no_author">Unknown author</string>
+    <string name="volume_n">Vol. %1$d</string>
 </resources>

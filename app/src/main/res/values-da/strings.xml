@@ -136,4 +136,5 @@
     <string name="group_by_author">Gruppér efter forfatter</string>
     <string name="group_by_author_hint">Overskrift for hver forfatter</string>
     <string name="no_author">Ukendt forfatter</string>
+    <string name="volume_n">Bind %1$d</string>
 </resources>

@@ -1,0 +1,1 @@
+Reihen: „15 Titel.mp3“ wird als Band 15 erkannt (auch aus der Tracknummer im Tag), die Nummer verschwindet aus dem Titel, und beim Sortieren nach Autor stehen die Bände in der richtigen Reihenfolge.

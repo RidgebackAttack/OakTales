@@ -336,7 +336,7 @@ private fun BookTile(b: Book, p: BookProgress?, offline: Boolean, lastFirst: Boo
             )
         }
         Text(
-            when {
+            (if (b.seriesIndex > 0) stringResource(R.string.volume_n, b.seriesIndex) + " · " else "") + when {
                 st.finished -> stringResource(R.string.status_finished)
                 st.started -> stringResource(R.string.status_started, (st.fraction * 100).toInt())
                 b.durationMs > 0 -> stringResource(R.string.status_new_dur, duration(b.durationMs))
