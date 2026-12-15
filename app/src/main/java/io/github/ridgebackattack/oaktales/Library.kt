@@ -50,6 +50,8 @@ data class Book(
     /** Reihe (Ordnername) und Band-Nummer, z. B. aus „15 Titel.mp3“ oder der Tracknummer im Tag */
     val series: String = "",
     val seriesIndex: Int = 0,
+    /** Wann das Buch zum ersten Mal gefunden wurde (0 = schon beim ersten Einlesen da). */
+    val addedAt: Long = 0,
 ) {
     val durationMs: Long get() = tracks.sumOf { it.durationMs }
     val sizeBytes: Long get() = tracks.sumOf { it.size }
@@ -100,6 +102,9 @@ val naturalOrder = Comparator<String> { a, b ->
 /** Erhöhen, wenn sich das Einlesen so ändert, dass bekannte Bücher neu gelesen werden müssen. */
 const val SCAN_VERSION = 7
 
+/** So lange gilt ein neu gefundenes Buch als „neu“ (sofern nicht angefangen). */
+private const val NEW_FOR_MS = 30L * 24 * 3600_000
+
 object Library {
     private lateinit var file: File
     lateinit var coverDir: File
@@ -122,12 +127,39 @@ object Library {
         coverDir = File(ctx.filesDir, "covers").apply { mkdirs() }
         runCatching {
             val lf = json.decodeFromString(LibraryFile.serializer(), file.readText())
-            if (lf.folder == Settings.folder) {
+            if (lf.folder == folderKey()) {
                 _books.value = lf.books
                 scannedAt = lf.scannedAt
             }
         }
     }
+
+    private fun folderKey() = Settings.folders.joinToString("\n")
+
+    /** Neu: erst kürzlich aufgetaucht und noch nicht angefangen. */
+    fun isNew(b: Book, p: BookProgress?): Boolean =
+        b.addedAt > 0 && p == null && System.currentTimeMillis() - b.addedAt < NEW_FOR_MS
+
+    /**
+     * Nächster Band: gleicher Autor (und gleiche Reihe, falls bekannt), kleinste höhere Band-Nummer.
+     */
+    fun nextVolume(b: Book): Book? {
+        if (b.seriesIndex <= 0) return null
+        val key = authorKey(b)
+        return _books.value.filter {
+            it.seriesIndex > b.seriesIndex && authorKey(it) == key && it.series == b.series
+        }.minByOrNull { it.seriesIndex }
+    }
+
+    /** Alle Bücher eines Autors (für die Reihen-Übersicht), nach Reihe und Band. */
+    fun byAuthor(author: String): List<Book> {
+        val key = Names.key(Names.parse(author), true)
+        return _books.value.filter { authorKey(it) == key }.sortedWith(
+            compareBy<Book, String>(naturalOrder) { it.series }.thenBy { it.seriesIndex }.thenBy(naturalOrder) { it.title }
+        )
+    }
+
+    private fun authorKey(b: Book) = Names.key(Names.parse(b.author), true)
 
     /** Wurden Bücher mit einer älteren Einlese-Logik gelesen (z. B. nach einem Update)? */
     fun outdated(): Boolean = _books.value.any { it.scanVersion < SCAN_VERSION }
@@ -144,7 +176,7 @@ object Library {
     private fun save() {
         runCatching {
             val tmp = File(file.path + ".tmp")
-            tmp.writeText(json.encodeToString(LibraryFile.serializer(), LibraryFile(Settings.folder, _books.value, scannedAt)))
+            tmp.writeText(json.encodeToString(LibraryFile.serializer(), LibraryFile(folderKey(), _books.value, scannedAt)))
             tmp.renameTo(file)
         }
     }
@@ -153,15 +185,18 @@ object Library {
      * Durchsucht den Hörbuch-Ordner. Bekannte, unveränderte Bücher werden übernommen; nur neue oder
      * geänderte Dateien werden angefasst (ID3-Tag und erster Rahmen, wenige KB je Datei).
      */
-    suspend fun scan() = withContext(Dispatchers.IO) {
-        val dav = Settings.webDav() ?: return@withContext
-        if (_scanning.value) return@withContext
+    suspend fun scan(markNew: Boolean = true): List<Book> = withContext(Dispatchers.IO) {
+        val dav = Settings.webDav() ?: return@withContext emptyList()
+        if (_scanning.value) return@withContext emptyList()
         _scanning.value = true
         _error.value = null
         try {
             val old = _books.value.associateBy { it.id }
             val found = mutableListOf<Book>()
-            collect(dav, Settings.folder, 0, "", found)
+            for (f in Settings.folders) collect(dav, f, 0, "", found)
+            val now = System.currentTimeMillis()
+            // Beim allerersten Einlesen (oder ohne Markierung, z. B. nach „Ordner hinzufügen“) ist nichts „neu“
+            val stamp = if (markNew && old.isNotEmpty()) now else 0L
             val gate = Semaphore(4)
             val result = coroutineScope {
                 found.map { draft ->
@@ -175,21 +210,24 @@ object Library {
                             else runCatching { enrich(dav, draft) }.getOrElse {
                                 Log.w("OakTales", "Konnte ${draft.id} nicht lesen", it)
                                 draft
-                            }
+                            }.copy(addedAt = prev?.addedAt ?: stamp, coverTried = prev?.coverTried ?: 0)
                             onlineCover(dav, b)
                         }
                     }
                 }.awaitAll()
-            }
+            }.distinctBy { it.id }
             _books.value = result.sortedWith(compareBy<Book, String>(naturalOrder) { it.title })
             scannedAt = System.currentTimeMillis()
             save()
             // Nicht mehr gebrauchte Cover aufräumen
             val used = result.map { it.coverFile }.toSet()
             coverDir.listFiles()?.filter { it.name !in used }?.forEach { it.delete() }
+            // Zurückgeben, was bei diesem Durchlauf neu dazukam (für die Benachrichtigung)
+            result.filter { stamp > 0 && it.id !in old }
         } catch (e: Exception) {
             Log.w("OakTales", "Scan fehlgeschlagen", e)
             _error.value = e.message ?: e.javaClass.simpleName
+            emptyList()
         } finally {
             _scanning.value = false
         }

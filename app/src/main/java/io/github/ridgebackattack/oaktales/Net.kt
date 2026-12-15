@@ -244,6 +244,36 @@ class WebDav(private val root: String) {
     }
 
     /** Legt einen Ordner an; „existiert schon“ (405) ist in Ordnung. */
+    /** Große Datei hochladen, ohne sie in den Speicher zu laden. [onProgress]: bisher gesendete Bytes. */
+    fun putFile(path: String, file: java.io.File, onProgress: (Long) -> Unit) {
+        val body = object : okhttp3.RequestBody() {
+            override fun contentType() = "application/octet-stream".toMediaType()
+            override fun contentLength() = file.length()
+            override fun writeTo(sink: okio.BufferedSink) {
+                file.inputStream().use { input ->
+                    val buf = ByteArray(256 * 1024)
+                    var sent = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        sink.write(buf, 0, n)
+                        sent += n
+                        onProgress(sent)
+                    }
+                }
+            }
+        }
+        client.newCall(req(path).put(body).build()).execute().use { r ->
+            if (!r.isSuccessful) throw IOException(httpMessage(r.code))
+        }
+    }
+
+    /** Ordner samt allen fehlenden Elternordnern anlegen. */
+    fun mkdirs(path: String) {
+        val parts = path.trim('/').split('/').filter { it.isNotEmpty() }
+        for (i in parts.indices) mkdir(parts.take(i + 1).joinToString("/"))
+    }
+
     fun mkdir(path: String) {
         client.newCall(req(path).method("MKCOL", null).build()).execute().use { r ->
             if (r.code != 405 && !r.isSuccessful) throw IOException(httpMessage(r.code))

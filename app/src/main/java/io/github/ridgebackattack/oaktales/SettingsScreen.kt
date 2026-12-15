@@ -16,10 +16,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -43,11 +45,11 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
+fun SettingsScreen(addFolder: () -> Unit, onLogout: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val account by Settings.accountFlow.collectAsStateLifecycle()
-    val folder by Settings.folderFlow.collectAsStateLifecycle()
+    val folders by Settings.foldersFlow.collectAsStateLifecycle()
     val scanning by Library.scanning.collectAsStateLifecycle()
     val syncError by Progress.syncError.collectAsStateLifecycle()
     val dlChanged by Downloads.changed.collectAsState()
@@ -59,6 +61,14 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
     val autoLabel = stringResource(R.string.auto)
     var online by remember { mutableStateOf(Settings.onlineCovers) }
     var saveCovers by remember { mutableStateOf(Settings.saveCoversToCloud) }
+    var notifyNew by remember { mutableStateOf(Settings.notifyNew) }
+    var autoDl by remember { mutableStateOf(Settings.autoDownload) }
+    var dlNext by remember { mutableStateOf(Settings.downloadNext) }
+    var wifiOnly by remember { mutableStateOf(Settings.wifiOnly) }
+    var removeDays by remember { mutableIntStateOf(Settings.removeFinishedDays) }
+    var autoNext by remember { mutableStateOf(Settings.autoNext) }
+    val neverLabel = stringResource(R.string.never)
+    val afterDays = stringResource(R.string.after_days)
     var updates by remember { mutableStateOf(UpdateChecker.enabled(ctx)) }
     val available by UpdateChecker.available.collectAsStateLifecycle()
     val checking by UpdateChecker.checking.collectAsStateLifecycle()
@@ -83,12 +93,20 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
 
         SectionLabel(stringResource(R.string.set_library), Modifier.padding(top = 8.dp))
         Card {
-            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = changeFolder), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.audiobook_folder), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("/$folder", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.audiobook_folders), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            folders.forEach { f ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("/$f", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    if (folders.size > 1) IconButton(onClick = {
+                        Settings.removeFolder(f)
+                        scope.launch { Library.scan() }
+                    }) { Icon(Icons.Default.Close, stringResource(R.string.remove_folder)) }
                 }
-                Icon(Icons.Default.ChevronRight, stringResource(R.string.change))
+            }
+            TextButton(onClick = addFolder, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                Icon(Icons.Default.Add, null, Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.add_folder))
             }
             TextButton(
                 onClick = { scope.launch { Library.scan() } }, enabled = !scanning,
@@ -99,6 +117,34 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
             }
             if (online) SwitchRow(stringResource(R.string.save_covers), stringResource(R.string.save_covers_explain), saveCovers) {
                 saveCovers = it; Settings.saveCoversToCloud = it
+            }
+            SwitchRow(stringResource(R.string.notify_new), stringResource(R.string.notify_new_explain), notifyNew) {
+                notifyNew = it; Settings.notifyNew = it; ScanWorker.schedule(ctx)
+            }
+        }
+
+        SectionLabel(stringResource(R.string.set_stock), Modifier.padding(top = 8.dp))
+        Card {
+            SwitchRow(stringResource(R.string.auto_download), stringResource(R.string.auto_download_explain), autoDl) {
+                autoDl = it; Settings.autoDownload = it
+            }
+            SwitchRow(stringResource(R.string.download_next), stringResource(R.string.download_next_explain), dlNext) {
+                dlNext = it; Settings.downloadNext = it
+            }
+            SwitchRow(stringResource(R.string.wifi_only), stringResource(R.string.wifi_only_explain), wifiOnly) {
+                wifiOnly = it; Settings.wifiOnly = it
+            }
+            Text(stringResource(R.string.remove_finished), style = MaterialTheme.typography.labelLarge)
+            Choices(listOf(0, 7, 30), removeDays, { if (it == 0) neverLabel else afterDays.format(it) }) {
+                removeDays = it; Settings.removeFinishedDays = it
+                Stock.cleanup()
+            }
+        }
+
+        SectionLabel(stringResource(R.string.set_book_end), Modifier.padding(top = 8.dp))
+        Card {
+            SwitchRow(stringResource(R.string.auto_next), stringResource(R.string.auto_next_explain), autoNext) {
+                autoNext = it; Settings.autoNext = it
             }
         }
 

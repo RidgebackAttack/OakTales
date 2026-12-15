@@ -168,8 +168,10 @@ class PlaybackService : MediaSessionService() {
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             handler.removeCallbacks(saver)
-            if (isPlaying) handler.postDelayed(saver, 10_000)
-            else {
+            if (isPlaying) {
+                handler.postDelayed(saver, 10_000)
+                parseMediaId(exo.currentMediaItem?.mediaId)?.let { Stock.onPlaying(it.first) }
+            } else {
                 savePosition()
                 App.scope.launch { Progress.sync() }
             }
@@ -185,6 +187,7 @@ class PlaybackService : MediaSessionService() {
             if (state == Player.STATE_ENDED) {
                 Progress.setPosition(bookId, index, exo.currentPosition, finished = true)
                 App.scope.launch { Progress.sync() }
+                NextUp.ended(this@PlaybackService, bookId)
             }
         }
 

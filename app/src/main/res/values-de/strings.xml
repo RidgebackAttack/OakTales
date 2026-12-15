@@ -151,4 +151,54 @@
     <string name="update_none">Version %1$s ist aktuell.</string>
     <string name="update_check_now">Jetzt suchen</string>
     <string name="auto">Automatisch</string>
+    <string name="channel_new_books">Neue Hörbücher</string>
+    <string name="share_label">In OakTales ablegen</string>
+    <string name="share_title">In OakTales ablegen</string>
+    <string name="share_more">und %1$d weitere</string>
+    <string name="share_subfolder">Unterordner (z. B. Autor)</string>
+    <string name="share_target">Wird hochgeladen nach %1$s</string>
+    <string name="share_upload">Hochladen</string>
+    <string name="uploading">Hörbuch wird hochgeladen …</string>
+    <string name="series_open">Reihe ansehen ›</string>
+    <string name="badge_new">NEU</string>
+    <string name="badge_running">Läuft</string>
+    <string name="n_finished">%1$d gehört</string>
+    <string name="continue_with_volume">Weiter mit Band %1$d: %2$s</string>
+    <string name="continue_with">Weiter mit %1$s</string>
+    <string name="continue_with_volume_short">Weiter mit Band %1$d</string>
+    <string name="status_running">Läuft · %1$d %%</string>
+    <string name="volume_ended">Band %1$d zu Ende</string>
+    <string name="book_ended">Buch zu Ende</string>
+    <string name="play_now">Jetzt abspielen</string>
+    <string name="not_now">Nicht jetzt</string>
+    <string name="audiobook_folders">Hörbuch-Ordner</string>
+    <string name="remove_folder">Ordner entfernen</string>
+    <string name="add_folder">Ordner hinzufügen</string>
+    <string name="notify_new">Neue Bücher melden</string>
+    <string name="notify_new_explain">Benachrichtigung, wenn im Ordner etwas dazukommt</string>
+    <string name="set_stock">Offline-Vorrat</string>
+    <string name="auto_download">Aktuelles Buch automatisch laden</string>
+    <string name="auto_download_explain">Liegt dann immer auf dem Gerät</string>
+    <string name="download_next">Nächsten Band mitladen</string>
+    <string name="download_next_explain">Bei Reihen den folgenden Band</string>
+    <string name="wifi_only">Nur im WLAN</string>
+    <string name="wifi_only_explain">Kein mobiles Datenvolumen</string>
+    <string name="remove_finished">Gehörte Bücher vom Gerät entfernen</string>
+    <string name="never">Nie</string>
+    <string name="after_days">nach %1$d Tagen</string>
+    <string name="set_book_end">Am Buchende</string>
+    <string name="auto_next">Nächsten Band automatisch starten</string>
+    <string name="auto_next_explain">Nach 10 Sekunden, mit „Nicht jetzt“ abbrechbar</string>
+    <plurals name="new_books">
+        <item quantity="one">%d neues Hörbuch</item>
+        <item quantity="other">%d neue Hörbücher</item>
+    </plurals>
+    <plurals name="starts_in">
+        <item quantity="one">Startet automatisch in %d Sekunde</item>
+        <item quantity="other">Startet automatisch in %d Sekunden</item>
+    </plurals>
+    <plurals name="n_books">
+        <item quantity="one">%d Buch</item>
+        <item quantity="other">%d Bücher</item>
+    </plurals>
 </resources>

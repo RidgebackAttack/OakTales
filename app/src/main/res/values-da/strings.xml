@@ -151,4 +151,54 @@
     <string name="update_none">Version %1$s er opdateret.</string>
     <string name="update_check_now">Søg nu</string>
     <string name="auto">Automatisk</string>
+    <string name="channel_new_books">Nye lydbøger</string>
+    <string name="share_label">Læg i OakTales</string>
+    <string name="share_title">Læg i OakTales</string>
+    <string name="share_more">og %1$d flere</string>
+    <string name="share_subfolder">Undermappe (f.eks. forfatter)</string>
+    <string name="share_target">Uploades til %1$s</string>
+    <string name="share_upload">Upload</string>
+    <string name="uploading">Lydbog uploades …</string>
+    <string name="series_open">Se serie ›</string>
+    <string name="badge_new">NY</string>
+    <string name="badge_running">I gang</string>
+    <string name="n_finished">%1$d hørt</string>
+    <string name="continue_with_volume">Fortsæt med bind %1$d: %2$s</string>
+    <string name="continue_with">Fortsæt med %1$s</string>
+    <string name="continue_with_volume_short">Fortsæt med bind %1$d</string>
+    <string name="status_running">I gang · %1$d %%</string>
+    <string name="volume_ended">Bind %1$d slut</string>
+    <string name="book_ended">Bogen er slut</string>
+    <string name="play_now">Afspil nu</string>
+    <string name="not_now">Ikke nu</string>
+    <string name="audiobook_folders">Lydbogsmapper</string>
+    <string name="remove_folder">Fjern mappe</string>
+    <string name="add_folder">Tilføj mappe</string>
+    <string name="notify_new">Giv besked om nye bøger</string>
+    <string name="notify_new_explain">Notifikation, når der kommer noget nyt i mappen</string>
+    <string name="set_stock">Offline-lager</string>
+    <string name="auto_download">Hent aktuel bog automatisk</string>
+    <string name="auto_download_explain">Ligger så altid på enheden</string>
+    <string name="download_next">Hent også næste bind</string>
+    <string name="download_next_explain">Ved serier det følgende bind</string>
+    <string name="wifi_only">Kun på wi-fi</string>
+    <string name="wifi_only_explain">Ingen mobildata</string>
+    <string name="remove_finished">Fjern hørte bøger fra enheden</string>
+    <string name="never">Aldrig</string>
+    <string name="after_days">efter %1$d dage</string>
+    <string name="set_book_end">Når bogen slutter</string>
+    <string name="auto_next">Start næste bind automatisk</string>
+    <string name="auto_next_explain">Efter 10 sekunder, kan afbrydes med „Ikke nu“</string>
+    <plurals name="new_books">
+        <item quantity="one">%d ny lydbog</item>
+        <item quantity="other">%d nye lydbøger</item>
+    </plurals>
+    <plurals name="starts_in">
+        <item quantity="one">Starter automatisk om %d sekund</item>
+        <item quantity="other">Starter automatisk om %d sekunder</item>
+    </plurals>
+    <plurals name="n_books">
+        <item quantity="one">%d bog</item>
+        <item quantity="other">%d bøger</item>
+    </plurals>
 </resources>

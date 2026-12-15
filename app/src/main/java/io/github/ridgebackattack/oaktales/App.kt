@@ -14,7 +14,11 @@ class App : Application() {
         Progress.init(this)
         Downloads.init(this)
         Sorting.init(this)
-        if (Settings.ready) scope.launch { Progress.sync(force = true) }
+        if (Settings.ready) scope.launch {
+            Progress.sync(force = true)
+            Stock.cleanup()
+        }
+        ScanWorker.schedule(this)
         UpdateInstaller.cleanup(this)
         scope.launch { UpdateChecker.check(this@App) }
     }

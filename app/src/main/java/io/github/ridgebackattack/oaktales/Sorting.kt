@@ -75,7 +75,8 @@ object Names {
 
 /** Eine Zeile in der Bibliothek: Überschrift (Autor) oder Buch. */
 sealed class LibItem {
-    data class Header(val title: String) : LibItem()
+    /** [author]: Name wie im Buch, [count]: Bücher in der Gruppe. */
+    data class Header(val title: String, val author: String = "", val count: Int = 0) : LibItem()
     data class Item(val book: Book) : LibItem()
 }
 
@@ -107,7 +108,7 @@ fun arrange(books: List<Book>, o: SortOptions, progress: Map<String, BookProgres
     return keys.flatMap { k ->
         val list = groups.getValue(k)
         val title = list.first().author.takeIf { it.isNotBlank() }?.let { Names.parse(it).display(o.lastNameFirst) } ?: ""
-        listOf(LibItem.Header(title)) + list.map { LibItem.Item(it) }
+        listOf(LibItem.Header(title, list.first().author, list.size)) + list.map { LibItem.Item(it) }
     }
 }
 

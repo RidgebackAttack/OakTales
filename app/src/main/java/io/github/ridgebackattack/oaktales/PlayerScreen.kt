@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -110,7 +111,8 @@ fun sectionOf(b: Book, track: Int, pos: Long, durMs: Long): Section {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlayerScreen(onClose: () -> Unit, openChapters: () -> Unit) {
+/** [onClose] = null: fest neben der Bibliothek (Tablet), ohne Schließen-Knopf. */
+fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
     TickWhileVisible()
     val st by PlayerConn.state.collectAsStateLifecycle()
     val books by Library.books.collectAsStateLifecycle()
@@ -119,7 +121,7 @@ fun PlayerScreen(onClose: () -> Unit, openChapters: () -> Unit) {
         Box(Modifier.fillMaxSize().background(Oak.forest).statusBarsPadding(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.nothing_playing), color = Oak.onDark)
-                TextButton(onClick = onClose) { Text(stringResource(R.string.back), color = Oak.gold) }
+                if (onClose != null) TextButton(onClick = onClose) { Text(stringResource(R.string.back), color = Oak.gold) }
             }
         }
         return
@@ -239,7 +241,7 @@ fun PlayerScreen(onClose: () -> Unit, openChapters: () -> Unit) {
             Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
                     BookCover(book, Modifier.fillMaxSize(), large = true)
-                    IconButton(
+                    if (onClose != null) IconButton(
                         onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).size(52.dp),
                         colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0x990F1F18), contentColor = Oak.onDark),
                     ) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.close), Modifier.size(30.dp)) }
@@ -263,7 +265,9 @@ fun PlayerScreen(onClose: () -> Unit, openChapters: () -> Unit) {
         } else {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.close), tint = Oak.onDark) }
+                    if (onClose != null) IconButton(onClick = onClose) {
+                        Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.close), tint = Oak.onDark)
+                    } else Spacer(Modifier.width(48.dp))
                     Text(
                         stringResource(R.string.now_playing).uppercase(), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
                         style = MaterialTheme.typography.labelMedium, color = Oak.outline,

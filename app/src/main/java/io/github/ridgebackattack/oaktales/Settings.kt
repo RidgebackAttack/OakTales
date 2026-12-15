@@ -21,10 +21,11 @@ object Settings {
     val accountFlow: StateFlow<Account?> = _account
     val account: Account? get() = _account.value
 
-    private val _folder = MutableStateFlow("")
-    /** Hörbuch-Ordner relativ zum WebDAV-Stamm, ohne führenden Schrägstrich. */
-    val folderFlow: StateFlow<String> = _folder
-    val folder: String get() = _folder.value
+    private val _folders = MutableStateFlow<List<String>>(emptyList())
+    /** Hörbuch-Ordner relativ zum WebDAV-Stamm, ohne führenden Schrägstrich. Der erste hält den Hörstand. */
+    val foldersFlow: StateFlow<List<String>> = _folders
+    val folders: List<String> get() = _folders.value
+    val folder: String get() = _folders.value.firstOrNull() ?: ""
 
     fun init(ctx: Context) {
         sp = ctx.getSharedPreferences("oaktales", Context.MODE_PRIVATE)
@@ -33,7 +34,7 @@ object Settings {
         val pass = Secrets.open(sp.getString("password", "") ?: "")
         val dav = sp.getString("davRoot", "") ?: ""
         _account.value = if (server.isNotEmpty() && user.isNotEmpty() && dav.isNotEmpty()) Account(server, user, pass, dav) else null
-        _folder.value = sp.getString("folder", "") ?: ""
+        _folders.value = sp.getString("folders", null)?.split('\n') ?: listOf(sp.getString("folder", "") ?: "")
     }
 
     fun setAccount(a: Account?) {
@@ -46,10 +47,20 @@ object Settings {
         _account.value = a
     }
 
-    fun setFolder(f: String) {
+    private fun saveFolders(list: List<String>) {
+        sp.edit { putString("folders", list.joinToString("\n")) }
+        _folders.value = list
+    }
+
+    fun setFolder(f: String) = saveFolders(listOf(f.trim('/')))
+
+    fun addFolder(f: String) {
         val clean = f.trim('/')
-        sp.edit { putString("folder", clean) }
-        _folder.value = clean
+        if (clean !in folders) saveFolders(folders + clean)
+    }
+
+    fun removeFolder(f: String) {
+        if (folders.size > 1) saveFolders(folders - f)
     }
 
     /** Ist alles eingerichtet (Anmeldung und Hörbuch-Ordner)? */
@@ -102,10 +113,38 @@ object Settings {
         get() = sp.getBoolean("saveCovers", true)
         set(v) = sp.edit { putBoolean("saveCovers", v) }
 
+    /** Neu hinzugekommene Bücher als Benachrichtigung melden. */
+    var notifyNew: Boolean
+        get() = sp.getBoolean("notifyNew", true)
+        set(v) = sp.edit { putBoolean("notifyNew", v) }
+
+    /** Offline-Vorrat: das laufende Buch und/oder den nächsten Band selbst herunterladen. */
+    var autoDownload: Boolean
+        get() = sp.getBoolean("autoDownload", false)
+        set(v) = sp.edit { putBoolean("autoDownload", v) }
+
+    var downloadNext: Boolean
+        get() = sp.getBoolean("downloadNext", false)
+        set(v) = sp.edit { putBoolean("downloadNext", v) }
+
+    var wifiOnly: Boolean
+        get() = sp.getBoolean("wifiOnly", true)
+        set(v) = sp.edit { putBoolean("wifiOnly", v) }
+
+    /** Gehörte Bücher nach so vielen Tagen vom Gerät entfernen (0 = nie). */
+    var removeFinishedDays: Int
+        get() = sp.getInt("removeFinished", 0)
+        set(v) = sp.edit { putInt("removeFinished", v) }
+
+    /** Am Buchende den nächsten Band derselben Reihe starten. */
+    var autoNext: Boolean
+        get() = sp.getBoolean("autoNext", true)
+        set(v) = sp.edit { putBoolean("autoNext", v) }
+
     fun logout() {
         setAccount(null)
-        sp.edit { putBoolean("folderChosen", false); putString("folder", "") }
-        _folder.value = ""
+        sp.edit { putBoolean("folderChosen", false); remove("folders"); putString("folder", "") }
+        _folders.value = listOf("")
     }
 
     fun webDav(): WebDav? = account?.let { WebDav(it.davRoot) }

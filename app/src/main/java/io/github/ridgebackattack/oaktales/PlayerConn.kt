@@ -63,6 +63,7 @@ object PlayerConn {
 
     /** Buch abspielen – an der gespeicherten Stelle oder an [track]/[posMs]. */
     suspend fun play(ctx: Context, book: Book, track: Int? = null, posMs: Long? = null) {
+        NextUp.dismiss()
         val c = connect(ctx)
         val saved = Progress.of(book.id)
         val startTrack = track ?: saved?.takeIf { !it.finished }?.track ?: 0

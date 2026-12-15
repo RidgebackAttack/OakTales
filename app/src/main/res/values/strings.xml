@@ -152,4 +152,54 @@
     <string name="update_none">Version %1$s is up to date.</string>
     <string name="update_check_now">Check now</string>
     <string name="auto">Auto</string>
+    <string name="channel_new_books">New audiobooks</string>
+    <string name="share_label">Save to OakTales</string>
+    <string name="share_title">Save to OakTales</string>
+    <string name="share_more">and %1$d more</string>
+    <string name="share_subfolder">Subfolder (e.g. author)</string>
+    <string name="share_target">Will be uploaded to %1$s</string>
+    <string name="share_upload">Upload</string>
+    <string name="uploading">Uploading audiobook…</string>
+    <string name="series_open">View series ›</string>
+    <string name="badge_new">NEW</string>
+    <string name="badge_running">Playing</string>
+    <string name="n_finished">%1$d finished</string>
+    <string name="continue_with_volume">Continue with vol. %1$d: %2$s</string>
+    <string name="continue_with">Continue with %1$s</string>
+    <string name="continue_with_volume_short">Up next: vol. %1$d</string>
+    <string name="status_running">Playing · %1$d %%</string>
+    <string name="volume_ended">Vol. %1$d finished</string>
+    <string name="book_ended">Book finished</string>
+    <string name="play_now">Play now</string>
+    <string name="not_now">Not now</string>
+    <string name="audiobook_folders">Audiobook folders</string>
+    <string name="remove_folder">Remove folder</string>
+    <string name="add_folder">Add folder</string>
+    <string name="notify_new">Report new books</string>
+    <string name="notify_new_explain">Notification when something is added to the folder</string>
+    <string name="set_stock">Offline supply</string>
+    <string name="auto_download">Download current book automatically</string>
+    <string name="auto_download_explain">Then it is always on the device</string>
+    <string name="download_next">Also download next volume</string>
+    <string name="download_next_explain">For series, the following volume</string>
+    <string name="wifi_only">Wi-Fi only</string>
+    <string name="wifi_only_explain">No mobile data</string>
+    <string name="remove_finished">Remove finished books from the device</string>
+    <string name="never">Never</string>
+    <string name="after_days">after %1$d days</string>
+    <string name="set_book_end">At the end of a book</string>
+    <string name="auto_next">Start next volume automatically</string>
+    <string name="auto_next_explain">After 10 seconds, can be cancelled with “Not now”</string>
+    <plurals name="new_books">
+        <item quantity="one">%d new audiobook</item>
+        <item quantity="other">%d new audiobooks</item>
+    </plurals>
+    <plurals name="starts_in">
+        <item quantity="one">Starts automatically in %d second</item>
+        <item quantity="other">Starts automatically in %d seconds</item>
+    </plurals>
+    <plurals name="n_books">
+        <item quantity="one">%d book</item>
+        <item quantity="other">%d books</item>
+    </plurals>
 </resources>

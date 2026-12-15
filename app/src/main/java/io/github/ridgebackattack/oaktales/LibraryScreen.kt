@@ -77,7 +77,7 @@ enum class Filter { ALL, STARTED, NEW, OFFLINE }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun LibraryScreen(openPlayer: () -> Unit) {
+fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val books by Library.books.collectAsStateLifecycle()
@@ -98,11 +98,12 @@ fun LibraryScreen(openPlayer: () -> Unit) {
         val f = when (filter) {
             Filter.ALL -> true
             Filter.STARTED -> st.started && !st.finished
-            Filter.NEW -> !st.started
+            Filter.NEW -> Library.isNew(b, progress.books[b.id])
             Filter.OFFLINE -> b.id in offline
         }
         f && (query.isBlank() || b.title.contains(query, true) || b.author.contains(query, true))
     }
+    val newCount = books.count { Library.isNew(it, progress.books[it.id]) }
     val current = progress.books.entries.filter { !it.value.finished && it.value.updatedAt > 0 }
         .sortedByDescending { it.value.updatedAt }
         .firstNotNullOfOrNull { e -> books.firstOrNull { it.id == e.key } }
@@ -156,7 +157,7 @@ fun LibraryScreen(openPlayer: () -> Unit) {
                                         Filter.STARTED -> R.string.filter_started
                                         Filter.NEW -> R.string.filter_new
                                         Filter.OFFLINE -> R.string.filter_offline
-                                    }))
+                                    }) + if (f == Filter.NEW && newCount > 0) " $newCount" else "")
                                 },
                                 leadingIcon = if (filter == f) { { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) } } else null,
                                 colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer),
@@ -188,7 +189,14 @@ fun LibraryScreen(openPlayer: () -> Unit) {
                 arrange(shown, sort, progress.books).forEachIndexed { i, it ->
                     when (it) {
                         is LibItem.Header -> item(key = "h$i", span = { GridItemSpan(maxLineSpan) }) {
-                            SectionLabel(it.title.ifEmpty { stringResource(R.string.no_author) }, Modifier.padding(top = 8.dp))
+                            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                SectionLabel(it.title.ifEmpty { stringResource(R.string.no_author) }, Modifier.weight(1f))
+                                if (it.count >= 2 && it.author.isNotBlank()) Text(
+                                    stringResource(R.string.series_open), style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.tertiary,
+                                    modifier = Modifier.clickable { openSeries(it.author) }.padding(vertical = 6.dp, horizontal = 4.dp),
+                                )
+                            }
                         }
                         is LibItem.Item -> item(key = it.book.id) {
                             BookTile(it.book, progress.books[it.book.id], it.book.id in offline, sort.lastNameFirst) { sheet = it.book }
@@ -308,7 +316,7 @@ private fun EmptyLibrary(scanning: Boolean, error: String?, nothing: Boolean) {
             when {
                 scanning -> stringResource(R.string.scanning)
                 error != null -> stringResource(R.string.scan_error, error)
-                nothing -> stringResource(R.string.no_books, "/" + Settings.folder)
+                nothing -> stringResource(R.string.no_books, Settings.folders.joinToString { "/$it" })
                 else -> stringResource(R.string.no_match)
             },
             style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -360,7 +368,10 @@ private fun ContinueCard(b: Book, p: BookProgress?, onOpen: () -> Unit, onPlay: 
 private fun BookTile(b: Book, p: BookProgress?, offline: Boolean, lastFirst: Boolean, onClick: () -> Unit) {
     val st = statusOf(b, p)
     Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        BookCover(b, Modifier.fillMaxWidth().aspectRatio(1f), offline = offline)
+        Box {
+            BookCover(b, Modifier.fillMaxWidth().aspectRatio(1f), offline = offline)
+            if (Library.isNew(b, p)) NewBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
+        }
         Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
             Box(Modifier.fillMaxWidth(st.fraction).height(4.dp).background(MaterialTheme.colorScheme.tertiary))
         }
@@ -381,6 +392,15 @@ private fun BookTile(b: Book, p: BookProgress?, offline: Boolean, lastFirst: Boo
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+/** Goldenes „NEU“ auf dem Cover. */
+@Composable
+fun NewBadge(modifier: Modifier = Modifier) {
+    Text(
+        stringResource(R.string.badge_new), color = Oak.forest, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+        modifier = modifier.background(Oak.gold, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+    )
 }
 
 /** Details zu einem Buch: abspielen, herunterladen, als gehört markieren. */

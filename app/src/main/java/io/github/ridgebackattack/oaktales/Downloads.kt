@@ -69,14 +69,19 @@ object Downloads {
 
     private fun workName(bookId: String) = "dl-" + sha1(bookId)
 
-    fun start(bookId: String) {
+    /** Herunterladen; [unmetered]: nur im WLAN (bzw. ohne Volumentarif). */
+    fun start(bookId: String, unmetered: Boolean = false) {
+        val net = if (unmetered) NetworkType.UNMETERED else NetworkType.CONNECTED
         val req = OneTimeWorkRequestBuilder<DownloadWorker>()
             .setInputData(workDataOf("book" to bookId))
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(net).build())
             .addTag("download")
             .build()
         wm.enqueueUniqueWork(workName(bookId), ExistingWorkPolicy.KEEP, req)
     }
+
+    /** Liegt von diesem Buch irgendetwas auf dem Gerät (auch halb geladen)? */
+    fun hasAny(bookId: String): Boolean = dir(bookId).exists()
 
     fun cancel(bookId: String) {
         wm.cancelUniqueWork(workName(bookId))
