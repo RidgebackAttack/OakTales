@@ -11,6 +11,9 @@ data class Mp3Info(
     /** Kapitel aus ID3-CHAP-Rahmen: Start in ms und Titel. */
     val chapters: List<Pair<Long, String>> = emptyList(),
     val durationMs: Long = 0,
+    /** Tracknummer (TRCK) und CD-Nummer (TPOS), 0 = nicht angegeben */
+    val track: Int = 0,
+    val disc: Int = 0,
 )
 
 /**
@@ -93,6 +96,8 @@ object Id3 {
         var artist: String? = null
         var album: String? = null
         var albumArtist: String? = null
+        var track = 0
+        var disc = 0
         var cover: ByteArray? = null
         var coverType = -1
         val chapters = mutableListOf<Pair<Long, String>>()
@@ -102,6 +107,8 @@ object Id3 {
                 "TPE1", "TP1" -> artist = text(b, f.start, f.size)
                 "TPE2", "TP2" -> albumArtist = text(b, f.start, f.size)
                 "TALB", "TAL" -> album = text(b, f.start, f.size)
+                "TRCK", "TRK" -> track = leadingNumber(text(b, f.start, f.size))
+                "TPOS", "TPA" -> disc = leadingNumber(text(b, f.start, f.size))
                 "APIC", "PIC" -> picture(b, f.start, f.size, ver)?.let { (type, data) ->
                     // Vorderseite (3) bevorzugen, sonst das erste Bild
                     if (cover == null || (type == 3 && coverType != 3)) { cover = data; coverType = type }
@@ -115,8 +122,13 @@ object Id3 {
             album = album?.takeIf { it.isNotBlank() },
             cover = cover,
             chapters = chapters.sortedBy { it.first },
+            track = track,
+            disc = disc,
         )
     }
+
+    /** „3/12“ → 3 */
+    private fun leadingNumber(s: String?): Int = s?.trim()?.takeWhile { it.isDigit() }?.toIntOrNull() ?: 0
 
     private fun charset(enc: Int): Charset = when (enc) {
         1 -> Charsets.UTF_16

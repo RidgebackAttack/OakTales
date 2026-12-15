@@ -45,6 +45,8 @@ data class Book(
     val coverTried: Long = 0,
     /** Kapiteldatei neben der Audiodatei („Buch.chapters.txt“ oder „Buch.cue“): Pfad|ETag */
     val chapterSrc: String = "",
+    /** Mit welcher Version der Einlese-Logik das Buch gelesen wurde (höher = neu einlesen). */
+    val scanVersion: Int = 0,
 ) {
     val durationMs: Long get() = tracks.sumOf { it.durationMs }
     val sizeBytes: Long get() = tracks.sumOf { it.size }
@@ -89,6 +91,9 @@ val naturalOrder = Comparator<String> { a, b ->
     }
     ra.size - rb.size
 }
+
+/** Erhöhen, wenn sich das Einlesen so ändert, dass bekannte Bücher neu gelesen werden müssen. */
+const val SCAN_VERSION = 2
 
 object Library {
     private lateinit var file: File
@@ -155,7 +160,8 @@ object Library {
                     async {
                         gate.withPermit {
                             val prev = old[draft.id]
-                            val known = prev != null && sameFiles(prev, draft) && prev.chapterSrc == draft.chapterSrc &&
+                            val known = prev != null && prev.scanVersion == SCAN_VERSION && sameFiles(prev, draft) &&
+                                prev.chapterSrc == draft.chapterSrc &&
                                 !(prev.coverFile.isEmpty() && draft.coverFile.startsWith("remote:"))
                             val b = if (known) prev!!
                             else runCatching { enrich(dav, draft) }.getOrElse {
@@ -264,9 +270,11 @@ object Library {
         val mp3s = b.tracks.withIndex().filter { it.value.path.ext() == "mp3" }
         var tracks = b.tracks
         var firstInfo: Mp3Info? = null
+        val order = HashMap<Int, Pair<Int, Int>>() // Index -> (CD, Track) aus dem Tag
         for ((i, t) in mp3s) {
             val info = runCatching { Id3.read(dav, t.path, t.size) }.getOrNull() ?: continue
             if (firstInfo == null) firstInfo = info
+            if (info.track > 0) order[i] = info.disc to info.track
             tracks = tracks.toMutableList().also { list ->
                 list[i] = t.copy(
                     durationMs = info.durationMs,
@@ -277,7 +285,12 @@ object Library {
                 book = book.copy(chapters = info.chapters.map { (ms, title) -> Chapter(title, 0, ms) })
             }
         }
-        book = book.copy(tracks = tracks)
+        // Tracknummern aus den Tags haben Vorrang vor dem Dateinamen – aber nur, wenn alle Teile eine haben
+        // und keine doppelt vorkommt (sonst bleibt die Reihenfolge nach Ordner und Dateiname)
+        if (tracks.size > 1 && order.size == tracks.size && order.values.toSet().size == tracks.size) {
+            tracks = tracks.indices.sortedWith(compareBy({ order[it]!!.first }, { order[it]!!.second })).map { tracks[it] }
+        }
+        book = book.copy(tracks = tracks, scanVersion = SCAN_VERSION)
         // Eigene Kapiteldatei hat Vorrang vor den Kapiteln im ID3-Tag
         if (book.chapterSrc.isNotEmpty() && book.tracks.size == 1) {
             val text = runCatching { dav.get(book.chapterSrc.substringBefore('|'))?.decodeToString() }.getOrNull()

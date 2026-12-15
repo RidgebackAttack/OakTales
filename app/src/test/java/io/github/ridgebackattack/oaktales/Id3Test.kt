@@ -38,7 +38,7 @@ class Id3Test {
     fun readsTagChaptersCoverAndDuration() {
         val cover = byteArrayOf(1, 2, 3, 4, 5)
         val apic = byteArrayOf(0) + "image/jpeg".toByteArray() + byteArrayOf(0, 3) + "c".toByteArray() + byteArrayOf(0) + cover
-        val body = frame("TIT2", text("Der Schimmelreiter")) + frame("TPE1", text("Theodor Storm")) +
+        val body = frame("TIT2", text("Der Schimmelreiter")) + frame("TPE1", text("Theodor Storm")) + frame("TRCK", text("3/12")) + frame("TPOS", text("2")) +
             frame("APIC", apic) + chap("ch2", 600_000, 1_200_000, "Zwei") + chap("ch1", 0, 600_000, "Eins")
         val tag = "ID3".toByteArray() + byteArrayOf(3, 0, 0) + syncsafe(body.size) + body
         // 1 Stunde = 3600 s * 44100 / 1152 Rahmen
@@ -47,6 +47,8 @@ class Id3Test {
         val info = Id3.parse(file, 50_000_000)
         assertEquals("Der Schimmelreiter", info.title)
         assertEquals("Theodor Storm", info.artist)
+        assertEquals(3, info.track)
+        assertEquals(2, info.disc)
         assertNotNull(info.cover)
         assertTrue(info.cover!!.contentEquals(cover))
         assertEquals(listOf(0L to "Eins", 600_000L to "Zwei"), info.chapters)
