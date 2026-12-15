@@ -1,0 +1,1 @@
+Bibliothek: Titel und Autor unter jedem Cover; Sortieren nach Titel, Autor (Nachname oder Vorname), zuletzt gehört, neu hinzugefügt oder Länge, auf Wunsch umgekehrt und nach Autor gruppiert.

@@ -13,6 +13,7 @@ class App : Application() {
         Library.init(this)
         Progress.init(this)
         Downloads.init(this)
+        Sorting.init(this)
         if (Settings.ready) scope.launch { Progress.sync(force = true) }
     }
 

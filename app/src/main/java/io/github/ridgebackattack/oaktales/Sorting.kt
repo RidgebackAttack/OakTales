@@ -1,0 +1,118 @@
+package io.github.ridgebackattack.oaktales
+
+import android.content.Context
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+enum class SortBy { TITLE, AUTHOR, RECENT, ADDED, LENGTH }
+
+data class SortOptions(
+    val by: SortBy = SortBy.AUTHOR,
+    val descending: Boolean = false,
+    val groupByAuthor: Boolean = false,
+    /** true: „Nachname, Vorname“ (Fontane, Theodor) – false: „Vorname Nachname“ (Theodor Fontane) */
+    val lastNameFirst: Boolean = true,
+)
+
+object Sorting {
+    private val _opts = MutableStateFlow(SortOptions())
+    val options: StateFlow<SortOptions> = _opts
+
+    fun init(ctx: Context) {
+        val sp = ctx.getSharedPreferences("oaktales", Context.MODE_PRIVATE)
+        _opts.value = SortOptions(
+            by = runCatching { SortBy.valueOf(sp.getString("sortBy", "AUTHOR")!!) }.getOrDefault(SortBy.AUTHOR),
+            descending = sp.getBoolean("sortDesc", false),
+            groupByAuthor = sp.getBoolean("sortGroup", false),
+            lastNameFirst = sp.getBoolean("sortLastFirst", true),
+        )
+    }
+
+    fun set(ctx: Context, o: SortOptions) {
+        _opts.value = o
+        ctx.getSharedPreferences("oaktales", Context.MODE_PRIVATE).edit {
+            putString("sortBy", o.by.name)
+            putBoolean("sortDesc", o.descending)
+            putBoolean("sortGroup", o.groupByAuthor)
+            putBoolean("sortLastFirst", o.lastNameFirst)
+        }
+    }
+}
+
+/** Name eines Autors in Vor- und Nachname zerlegt. */
+data class Person(val first: String, val last: String) {
+    fun display(lastFirst: Boolean) = when {
+        first.isEmpty() -> last
+        lastFirst -> "$last, $first"
+        else -> "$first $last"
+    }
+}
+
+object Names {
+    /** Namenszusätze, die zum Vornamen gehören („Johann Wolfgang von Goethe“ → Goethe, Johann Wolfgang von). */
+    private val particles = setOf("von", "van", "de", "der", "den", "du", "da", "di", "zu", "vom", "zum", "le", "la", "del")
+
+    /** Bei mehreren Autoren („A & B“, „A und B“, „A; B“) zählt der erste. */
+    fun parse(raw: String): Person {
+        val a = raw.split(Regex("""\s*(?:&|;|/|\bund\b|\band\b|\bog\b)\s*""")).first().trim()
+        if (a.isEmpty()) return Person("", "")
+        if (',' in a) {
+            val (l, f) = a.split(',', limit = 2)
+            return Person(f.trim(), l.trim())
+        }
+        val parts = a.split(Regex("\\s+"))
+        if (parts.size == 1) return Person("", parts[0])
+        return Person(parts.dropLast(1).joinToString(" "), parts.last())
+    }
+
+    /** Sortierschlüssel: Partikel am Anfang des Vornamens nicht mitzählen. */
+    fun key(p: Person, lastFirst: Boolean): String {
+        val first = p.first.split(' ').filter { it.lowercase() !in particles }.joinToString(" ")
+        return (if (lastFirst) "${p.last} $first" else "$first ${p.last}").trim().lowercase()
+    }
+}
+
+/** Eine Zeile in der Bibliothek: Überschrift (Autor) oder Buch. */
+sealed class LibItem {
+    data class Header(val title: String) : LibItem()
+    data class Item(val book: Book) : LibItem()
+}
+
+fun arrange(books: List<Book>, o: SortOptions, progress: Map<String, BookProgress>): List<LibItem> {
+    val noAuthorLast = Comparator<Book> { a, b -> (a.author.isBlank()).compareTo(b.author.isBlank()) }
+    val byTitle = compareBy<Book, String>(naturalOrder) { it.title }
+    val authorKey = { b: Book -> Names.key(Names.parse(b.author), o.lastNameFirst) }
+    var cmp: Comparator<Book> = when (o.by) {
+        SortBy.TITLE -> byTitle
+        SortBy.AUTHOR -> noAuthorLast.then(compareBy(naturalOrder, authorKey)).then(byTitle)
+        SortBy.RECENT -> compareByDescending<Book> { progress[it.id]?.updatedAt ?: 0L }.then(byTitle)
+        SortBy.ADDED -> compareByDescending<Book> { it.modified }.then(byTitle)
+        SortBy.LENGTH -> compareBy<Book> { it.durationMs }.then(byTitle)
+    }
+    if (o.descending) cmp = cmp.reversed()
+    val sorted = books.sortedWith(cmp)
+    if (!o.groupByAuthor) return sorted.map { LibItem.Item(it) }
+    // Gruppen nach Autor (alphabetisch bzw. umgekehrt), innerhalb der Gruppe die gewählte Sortierung
+    val groups = sorted.groupBy { authorKey(it) }
+    val keys = groups.keys.sortedWith { a, b ->
+        when {
+            a.isEmpty() && b.isEmpty() -> 0
+            a.isEmpty() -> 1
+            b.isEmpty() -> -1
+            else -> naturalOrder.compare(a, b) * (if (o.descending && o.by == SortBy.AUTHOR) -1 else 1)
+        }
+    }
+    return keys.flatMap { k ->
+        val list = groups.getValue(k)
+        val title = list.first().author.takeIf { it.isNotBlank() }?.let { Names.parse(it).display(o.lastNameFirst) } ?: ""
+        listOf(LibItem.Header(title)) + list.map { LibItem.Item(it) }
+    }
+}
+
+/** Autor so anzeigen, wie es die Sortier-Einstellung vorgibt (bei mehreren Autoren unverändert). */
+fun authorLabel(raw: String, lastFirst: Boolean): String {
+    if (raw.isBlank()) return ""
+    if (Regex("""&|;|/|\bund\b|\band\b|\bog\b""").containsMatchIn(raw)) return raw
+    return Names.parse(raw).display(lastFirst)
+}

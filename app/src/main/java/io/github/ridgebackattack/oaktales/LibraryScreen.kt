@@ -61,6 +61,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.RadioButton
+import androidx.compose.material.icons.automirrored.filled.Sort
 import kotlinx.coroutines.launch
 
 enum class Filter { ALL, STARTED, NEW, OFFLINE }
@@ -79,6 +89,8 @@ fun LibraryScreen(openPlayer: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var sheet by remember { mutableStateOf<Book?>(null) }
+    var sortSheet by remember { mutableStateOf(false) }
+    val sort by Sorting.options.collectAsStateLifecycle()
 
     val offline = remember(books, dlChanged) { books.filter { Downloads.isOffline(it) }.map { it.id }.toSet() }
     val shown = books.filter { b ->
@@ -109,8 +121,8 @@ fun LibraryScreen(openPlayer: () -> Unit) {
                 Spacer(Modifier.width(10.dp))
                 Text("OakTales", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
-                IconButton(onClick = { scope.launch { Library.scan() } }, enabled = !scanning) {
-                    Icon(Icons.Default.Refresh, stringResource(R.string.rescan))
+                IconButton(onClick = { sortSheet = true }) {
+                    Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort))
                 }
             }
         }
@@ -151,18 +163,104 @@ fun LibraryScreen(openPlayer: () -> Unit) {
                         }
                     }
                 }
+                if (shown.isNotEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Row(
+                            Modifier.clickable { sortSheet = true }.padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.sorted_by, stringResource(sortLabel(sort.by))) +
+                                    if (sort.descending) " ↓" else "",
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
                 if (shown.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         EmptyLibrary(scanning, error, books.isEmpty())
                     }
                 }
-                items(shown, key = { it.id }) { b ->
-                    BookTile(b, progress.books[b.id], b.id in offline) { sheet = b }
+                arrange(shown, sort, progress.books).forEachIndexed { i, it ->
+                    when (it) {
+                        is LibItem.Header -> item(key = "h$i", span = { GridItemSpan(maxLineSpan) }) {
+                            SectionLabel(it.title.ifEmpty { stringResource(R.string.no_author) }, Modifier.padding(top = 8.dp))
+                        }
+                        is LibItem.Item -> item(key = it.book.id) {
+                            BookTile(it.book, progress.books[it.book.id], it.book.id in offline, sort.lastNameFirst) { sheet = it.book }
+                        }
+                    }
                 }
             }
         }
     }
     sheet?.let { b -> BookSheet(b, onDismiss = { sheet = null }, openPlayer = openPlayer) }
+    if (sortSheet) SortSheet(sort, onDismiss = { sortSheet = false }) { Sorting.set(ctx, it) }
+}
+
+fun sortLabel(by: SortBy) = when (by) {
+    SortBy.TITLE -> R.string.sort_title
+    SortBy.AUTHOR -> R.string.sort_author
+    SortBy.RECENT -> R.string.sort_recent
+    SortBy.ADDED -> R.string.sort_added
+    SortBy.LENGTH -> R.string.sort_length
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SortSheet(o: SortOptions, onDismiss: () -> Unit, onChange: (SortOptions) -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
+            Text(stringResource(R.string.sort), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
+            SortBy.entries.forEach { by ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onChange(o.copy(by = by)) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    RadioButton(selected = o.by == by, onClick = { onChange(o.copy(by = by)) })
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(sortLabel(by)), style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = if (o.by == by) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        stringResource(when (by) {
+                            SortBy.TITLE -> R.string.sort_hint_az
+                            SortBy.AUTHOR -> R.string.sort_hint_author
+                            SortBy.LENGTH -> R.string.sort_hint_short
+                            else -> R.string.sort_hint_newest
+                        }),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (by == SortBy.AUTHOR && o.by == SortBy.AUTHOR || by == SortBy.AUTHOR && o.groupByAuthor) {
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(start = 48.dp, bottom = 8.dp)) {
+                        SegmentedButton(selected = o.lastNameFirst, onClick = { onChange(o.copy(lastNameFirst = true)) },
+                            shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.name_last_first), maxLines = 1) }
+                        SegmentedButton(selected = !o.lastNameFirst, onClick = { onChange(o.copy(lastNameFirst = false)) },
+                            shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.name_first_last), maxLines = 1) }
+                    }
+                }
+            }
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            SwitchLine(stringResource(R.string.sort_reverse), stringResource(R.string.sort_reverse_hint), o.descending) { onChange(o.copy(descending = it)) }
+            SwitchLine(stringResource(R.string.group_by_author), stringResource(R.string.group_by_author_hint), o.groupByAuthor) { onChange(o.copy(groupByAuthor = it)) }
+        }
+    }
+}
+
+@Composable
+private fun SwitchLine(title: String, hint: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
 }
 
 @Composable
@@ -223,12 +321,19 @@ private fun ContinueCard(b: Book, p: BookProgress?, onOpen: () -> Unit, onPlay: 
 }
 
 @Composable
-private fun BookTile(b: Book, p: BookProgress?, offline: Boolean, onClick: () -> Unit) {
+private fun BookTile(b: Book, p: BookProgress?, offline: Boolean, lastFirst: Boolean, onClick: () -> Unit) {
     val st = statusOf(b, p)
-    Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         BookCover(b, Modifier.fillMaxWidth().aspectRatio(1f), offline = offline)
         Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
-            Box(Modifier.fillMaxWidth(st.fraction).height(4.dp).background(MaterialTheme.colorScheme.primary))
+            Box(Modifier.fillMaxWidth(st.fraction).height(4.dp).background(MaterialTheme.colorScheme.tertiary))
+        }
+        Column {
+            Text(b.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 19.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (b.author.isNotBlank()) Text(
+                authorLabel(b.author, lastFirst), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         Text(
             when {

@@ -119,4 +119,22 @@
     <string name="online_covers_explain">Searches Open Library by title and author. Nothing else is sent.</string>
     <string name="save_covers">Save found covers in Nextcloud</string>
     <string name="save_covers_explain">Next to the audiobook as cover.jpg, so all devices and other apps see it.</string>
+    <string name="sort">Sort</string>
+    <string name="sorted_by">Sorted by %1$s</string>
+    <string name="sort_title">Title</string>
+    <string name="sort_author">Author</string>
+    <string name="sort_recent">Recently played</string>
+    <string name="sort_added">Recently added</string>
+    <string name="sort_length">Length</string>
+    <string name="sort_hint_az">A–Z</string>
+    <string name="sort_hint_author">then by title</string>
+    <string name="sort_hint_short">shortest first</string>
+    <string name="sort_hint_newest">newest first</string>
+    <string name="name_last_first">Last, First</string>
+    <string name="name_first_last">First Last</string>
+    <string name="sort_reverse">Reverse order</string>
+    <string name="sort_reverse_hint">Z–A, longest or oldest first</string>
+    <string name="group_by_author">Group by author</string>
+    <string name="group_by_author_hint">A heading for each author</string>
+    <string name="no_author">Unknown author</string>
 </resources>
