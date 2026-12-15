@@ -41,6 +41,8 @@ data class Book(
     val chapters: List<Chapter> = emptyList(),
     val coverFile: String = "", // lokaler Dateiname im Cover-Zwischenspeicher
     val modified: Long = 0,
+    /** Wann zuletzt online nach einem Cover gesucht wurde (0 = noch nie). */
+    val coverTried: Long = 0,
 ) {
     val durationMs: Long get() = tracks.sumOf { it.durationMs }
     val sizeBytes: Long get() = tracks.sumOf { it.size }
@@ -151,11 +153,14 @@ object Library {
                     async {
                         gate.withPermit {
                             val prev = old[draft.id]
-                            if (prev != null && sameFiles(prev, draft)) prev
+                            val known = prev != null && sameFiles(prev, draft) &&
+                                !(prev.coverFile.isEmpty() && draft.coverFile.startsWith("remote:"))
+                            val b = if (known) prev!!
                             else runCatching { enrich(dav, draft) }.getOrElse {
                                 Log.w("OakTales", "Konnte ${draft.id} nicht lesen", it)
                                 draft
                             }
+                            onlineCover(dav, b)
                         }
                     }
                 }.awaitAll()
@@ -195,10 +200,14 @@ object Library {
             return
         }
         for (a in audio) {
-            val (author, title) = splitName(a.name.substringBeforeLast('.'), if (isRoot) "" else parentName)
+            val base = a.name.substringBeforeLast('.')
+            val (author, title) = splitName(base, if (isRoot) "" else parentName)
+            // Bild gleichen Namens neben der Datei („Buch.mp3“ + „Buch.jpg“)
+            val side = entries.firstOrNull { !it.isDir && it.name.ext() in IMAGES && it.name.substringBeforeLast('.') == base }
             out += Book(
                 id = a.path, title = title, author = author,
                 tracks = listOf(Track(a.path, a.size, title, etag = a.etag)),
+                coverFile = side?.let { "remote:" + it.path } ?: "",
                 modified = a.modified,
             )
         }
@@ -284,6 +293,25 @@ object Library {
             book.copy(coverFile = target.name)
         } else book.copy(coverFile = "")
         return book
+    }
+
+    /**
+     * Bücher ohne Bild: online nach einem Cover suchen (höchstens alle 14 Tage je Buch) und es, wenn
+     * gewünscht, neben das Hörbuch in die Nextcloud legen – dann haben es alle Geräte und andere Apps.
+     */
+    private fun onlineCover(dav: WebDav, b: Book): Book {
+        if (b.coverFile.isNotEmpty() || !Settings.onlineCovers) return b
+        if (System.currentTimeMillis() - b.coverTried < 14L * 24 * 3600_000) return b
+        val tried = b.copy(coverTried = System.currentTimeMillis())
+        val bytes = CoverSearch.find(b.title, b.author) ?: return tried
+        val target = File(coverDir, sha1(b.id) + ".img")
+        target.writeBytes(bytes)
+        if (Settings.saveCoversToCloud) runCatching {
+            val remote = if (b.tracks.size == 1 && b.id == b.tracks[0].path) b.id.substringBeforeLast('.') + ".jpg"
+            else b.id.trimEnd('/') + "/cover.jpg"
+            dav.put(remote, bytes, "image/jpeg")
+        }.onFailure { Log.w("OakTales", "Cover nicht gespeichert", it) }
+        return tried.copy(coverFile = target.name)
     }
 
     fun coverOf(b: Book): File? = b.coverFile.takeIf { it.isNotEmpty() && !it.startsWith("remote:") }

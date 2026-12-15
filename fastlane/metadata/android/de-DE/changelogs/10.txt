@@ -4,4 +4,5 @@ Erste Version:
 • Streaming auch sehr großer Einzeldateien mit sofortigem Springen
 • Kapitel, Lesezeichen mit Notiz, Tempo, Schlaftimer
 • Hörposition und Lesezeichen werden über die Nextcloud zwischen Geräten abgeglichen
+• Fehlende Cover werden online gesucht (Open Library) und auf Wunsch in der Nextcloud abgelegt
 • Bücher zum Offline-Hören herunterladen (fortsetzbar)

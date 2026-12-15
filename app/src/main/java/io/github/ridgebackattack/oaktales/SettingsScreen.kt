@@ -22,6 +22,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -55,6 +56,8 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
     var fwd by remember { mutableIntStateOf(Settings.skipForwardSec) }
     var resume by remember { mutableIntStateOf(Settings.rewindOnResumeSec) }
     val offLabel = stringResource(R.string.off)
+    var online by remember { mutableStateOf(Settings.onlineCovers) }
+    var saveCovers by remember { mutableStateOf(Settings.saveCoversToCloud) }
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -87,6 +90,12 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
                 onClick = { scope.launch { Library.scan() } }, enabled = !scanning,
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
             ) { Text(stringResource(if (scanning) R.string.scanning else R.string.rescan)) }
+            SwitchRow(stringResource(R.string.online_covers), stringResource(R.string.online_covers_explain), online) {
+                online = it; Settings.onlineCovers = it
+            }
+            if (online) SwitchRow(stringResource(R.string.save_covers), stringResource(R.string.save_covers_explain), saveCovers) {
+                saveCovers = it; Settings.saveCoversToCloud = it
+            }
         }
 
         SectionLabel(stringResource(R.string.set_playback), Modifier.padding(top = 8.dp))
@@ -159,6 +168,18 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
 private fun Card(content: @Composable () -> Unit) {
     Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
+}
+
+@Composable
+private fun SwitchRow(title: String, explain: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(explain, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.size(12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }
 

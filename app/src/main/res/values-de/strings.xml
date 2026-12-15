@@ -114,4 +114,8 @@
     <string name="license_line">Freie Software (GPL-3.0) · Schriften: Fraunces, Manrope (OFL)</string>
     <string name="dur_h_m">%1$d Std. %2$d Min.</string>
     <string name="dur_m">%1$d Min.</string>
+    <string name="online_covers">Fehlende Cover online suchen</string>
+    <string name="online_covers_explain">Sucht bei Open Library nach Titel und Autor. Sonst wird nichts übertragen.</string>
+    <string name="save_covers">Gefundene Cover in der Nextcloud ablegen</string>
+    <string name="save_covers_explain">Neben dem Hörbuch als cover.jpg – so sehen es alle Geräte und andere Apps.</string>
 </resources>

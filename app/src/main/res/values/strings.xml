@@ -115,4 +115,8 @@
     <string name="license_line">Free software (GPL-3.0) · Fonts: Fraunces, Manrope (OFL)</string>
     <string name="dur_h_m">%1$d h %2$d min</string>
     <string name="dur_m">%1$d min</string>
+    <string name="online_covers">Find missing covers online</string>
+    <string name="online_covers_explain">Searches Open Library by title and author. Nothing else is sent.</string>
+    <string name="save_covers">Save found covers in Nextcloud</string>
+    <string name="save_covers_explain">Next to the audiobook as cover.jpg, so all devices and other apps see it.</string>
 </resources>

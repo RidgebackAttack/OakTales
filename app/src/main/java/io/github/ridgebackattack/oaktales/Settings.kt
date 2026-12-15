@@ -74,6 +74,16 @@ object Settings {
         get() = sp.getInt("rewindOnResume", 3)
         set(v) = sp.edit { putInt("rewindOnResume", v) }
 
+    /** Fehlende Cover online suchen (Open Library). */
+    var onlineCovers: Boolean
+        get() = sp.getBoolean("onlineCovers", true)
+        set(v) = sp.edit { putBoolean("onlineCovers", v) }
+
+    /** Gefundene Cover neben das Hörbuch in die Nextcloud legen. */
+    var saveCoversToCloud: Boolean
+        get() = sp.getBoolean("saveCovers", true)
+        set(v) = sp.edit { putBoolean("saveCovers", v) }
+
     fun logout() {
         setAccount(null)
         sp.edit { putBoolean("folderChosen", false); putString("folder", "") }

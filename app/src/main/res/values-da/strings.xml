@@ -114,4 +114,8 @@
     <string name="license_line">Fri software (GPL-3.0) · Skrifttyper: Fraunces, Manrope (OFL)</string>
     <string name="dur_h_m">%1$d t. %2$d min.</string>
     <string name="dur_m">%1$d min.</string>
+    <string name="online_covers">Find manglende covers online</string>
+    <string name="online_covers_explain">Søger på Open Library efter titel og forfatter. Intet andet sendes.</string>
+    <string name="save_covers">Gem fundne covers i Nextcloud</string>
+    <string name="save_covers_explain">Ved siden af lydbogen som cover.jpg, så alle enheder og andre apps ser det.</string>
 </resources>
