@@ -2,7 +2,9 @@ Erste Version:
 • Anmeldung bei Nextcloud über den Browser (App-Passwort), alternativ WebDAV von Hand
 • Bibliothek aus dem gewählten Hörbuch-Ordner, Cover und Kapitel aus den MP3-Tags
 • Streaming auch sehr großer Einzeldateien mit sofortigem Springen
-• Kapitel, Lesezeichen mit Notiz, Tempo, Schlaftimer
+• Kapitel aus MP3-Tags, „Buch.chapters.txt“ oder „Buch.cue“ neben der Datei
+• Mehrere große MP3s in einem Ordner (z. B. je Autor) gelten als eigene Bücher
+• Lesezeichen mit Notiz, Tempo, Schlaftimer
 • Hörposition und Lesezeichen werden über die Nextcloud zwischen Geräten abgeglichen
 • Fehlende Cover werden online gesucht (Open Library) und auf Wunsch in der Nextcloud abgelegt
 • Bücher zum Offline-Hören herunterladen (fortsetzbar)

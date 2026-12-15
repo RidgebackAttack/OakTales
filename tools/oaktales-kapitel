@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""
+oaktales-kapitel – Kapitelmarken für große Hörbuch-MP3s aus den Pausen erzeugen.
+
+Sucht mit ffmpeg nach längeren Pausen (z. B. zwischen alten CD-Tracks) und schreibt daraus
+„Buch.chapters.txt“ neben die MP3. Die MP3 selbst wird nicht verändert. OakTales liest die Datei
+beim nächsten Einlesen der Bibliothek; in der App lassen sich die Kapitel später nachbearbeiten.
+
+Aufruf (auf overlord, direkt im Nextcloud-Datenverzeichnis):
+  sudo oaktales-kapitel "/CloudData/<benutzer>/files/Hörbücher"
+  sudo oaktales-kapitel "/CloudData/<benutzer>/files/Hörbücher/Der Schimmelreiter.mp3"
+
+Danach wird Nextcloud automatisch über die neuen Dateien informiert (occ files:scan).
+"""
+import argparse
+import os
+import pwd
+import re
+import subprocess
+import sys
+
+OCC = "/var/www/html/Cloud/occ"
+DATA = "/CloudData"
+
+
+def duration(path):
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", path],
+        capture_output=True, text=True,
+    ).stdout.strip()
+    try:
+        return float(out)
+    except ValueError:
+        return 0.0
+
+
+def has_id3_chapters(path):
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_chapters", "-of", "csv=p=0", path], capture_output=True, text=True,
+    ).stdout.strip()
+    return bool(out)
+
+
+def silences(path, db, pause):
+    """Liefert (Anfang, Ende) aller Pausen in Sekunden. Dekodiert die Datei einmal komplett."""
+    p = subprocess.Popen(
+        ["ffmpeg", "-hide_banner", "-nostats", "-vn", "-i", path,
+         "-af", f"silencedetect=noise={db}dB:d={pause}", "-f", "null", "-"],
+        stderr=subprocess.PIPE, stdout=subprocess.DEVNULL, text=True, errors="replace",
+    )
+    result, start = [], None
+    for line in p.stderr:
+        m = re.search(r"silence_start: (-?[\d.]+)", line)
+        if m:
+            start = max(0.0, float(m.group(1)))
+        m = re.search(r"silence_end: ([\d.]+)", line)
+        if m and start is not None:
+            result.append((start, float(m.group(1))))
+            start = None
+    p.wait()
+    return result
+
+
+def fmt(sec):
+    ms = int(round(sec * 1000))
+    s, ms = divmod(ms, 1000)
+    return f"{s // 3600:02d}:{(s % 3600) // 60:02d}:{s % 60:02d}.{ms:03d}"
+
+
+def chapters_for(path, args):
+    total = duration(path)
+    marks = [0.0]
+    for start, end in silences(path, args.db, args.pause):
+        # Kapitel beginnt kurz vor dem Ende der Pause
+        t = max(start, end - 0.3)
+        if t - marks[-1] >= args.min * 60 and (total == 0 or total - t >= args.min * 30):
+            marks.append(t)
+    return marks
+
+
+def process(path, args):
+    base = os.path.splitext(path)[0]
+    target = base + ".chapters.txt"
+    name = os.path.basename(path)
+    if os.path.exists(target) and not args.force:
+        print(f"  übersprungen (Kapiteldatei vorhanden): {name}")
+        return None
+    if os.path.exists(base + ".cue") and not args.force:
+        print(f"  übersprungen (CUE-Datei vorhanden): {name}")
+        return None
+    if has_id3_chapters(path) and not args.force:
+        print(f"  übersprungen (hat schon Kapitel im Tag): {name}")
+        return None
+    print(f"  suche Pausen: {name} …", flush=True)
+    marks = chapters_for(path, args)
+    if len(marks) < 2:
+        print("    keine passenden Pausen gefunden – nichts geschrieben")
+        return None
+    text = "# Automatisch aus Pausen erzeugt (oaktales-kapitel); in OakTales nachbearbeitbar\n"
+    text += "".join(f"{fmt(t)} Kapitel {i + 1}\n" for i, t in enumerate(marks))
+    if args.dry_run:
+        print(text)
+        return None
+    with open(target, "w", encoding="utf-8") as f:
+        f.write(text)
+    st = os.stat(path)
+    try:
+        os.chown(target, st.st_uid, st.st_gid)
+    except PermissionError:
+        pass
+    os.chmod(target, 0o640)
+    print(f"    {len(marks)} Kapitel → {os.path.basename(target)}")
+    return target
+
+
+def nextcloud_scan(paths):
+    """Nextcloud über neue Dateien informieren (nur unterhalb des Datenverzeichnisses)."""
+    dirs = sorted({os.path.dirname(p) for p in paths})
+    for d in dirs:
+        rel = os.path.relpath(d, DATA)
+        if rel.startswith(".."):
+            continue
+        owner = pwd.getpwuid(os.stat(OCC).st_uid).pw_name if os.path.exists(OCC) else "www-data"
+        print(f"Nextcloud-Scan: {rel}")
+        subprocess.run(["sudo", "-u", owner, "php", OCC, "files:scan", "--shallow", f"--path={rel}"], check=False)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Kapitelmarken für Hörbuch-MP3s aus Pausen erzeugen")
+    ap.add_argument("pfad", nargs="+", help="MP3-Datei(en) oder Ordner (werden durchsucht)")
+    ap.add_argument("--pause", type=float, default=2.0, help="Mindestlänge einer Pause in Sekunden (Standard 2,0)")
+    ap.add_argument("--db", type=float, default=-35, help="Was als Stille gilt, in dB (Standard -35)")
+    ap.add_argument("--min", type=float, default=4, help="Mindestlänge eines Kapitels in Minuten (Standard 4)")
+    ap.add_argument("--force", action="store_true", help="Vorhandene Kapiteldateien überschreiben")
+    ap.add_argument("--dry-run", action="store_true", help="Nur anzeigen, nichts schreiben")
+    ap.add_argument("--no-scan", action="store_true", help="Nextcloud nicht neu einlesen lassen")
+    args = ap.parse_args()
+
+    files = []
+    for p in args.pfad:
+        if os.path.isdir(p):
+            for root, dnames, fnames in os.walk(p):
+                dnames[:] = [d for d in dnames if not d.startswith(".")]
+                files += [os.path.join(root, f) for f in sorted(fnames) if f.lower().endswith(".mp3")]
+        elif os.path.isfile(p):
+            files.append(p)
+        else:
+            print(f"Nicht gefunden: {p}", file=sys.stderr)
+    # Nur ganze Hörbücher in einer Datei: allein im Ordner oder groß (≥ 100 MB).
+    # Kleine Dateien zu mehreren in einem Ordner sind Teile eines Buchs und schon Kapitel für sich.
+    by_dir = {}
+    for f in files:
+        by_dir.setdefault(os.path.dirname(f), []).append(f)
+    todo = []
+    for d, fl in by_dir.items():
+        todo += [f for f in fl if len(fl) == 1 or os.path.getsize(f) >= 100 * 1024 * 1024]
+    written = [w for w in (process(f, args) for f in todo) if w]
+    if written and not args.no_scan and not args.dry_run:
+        nextcloud_scan(written)
+    print(f"Fertig: {len(written)} Kapiteldatei(en) geschrieben.")
+
+
+if __name__ == "__main__":
+    main()

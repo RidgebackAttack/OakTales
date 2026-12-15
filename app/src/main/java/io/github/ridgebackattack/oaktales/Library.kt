@@ -43,6 +43,8 @@ data class Book(
     val modified: Long = 0,
     /** Wann zuletzt online nach einem Cover gesucht wurde (0 = noch nie). */
     val coverTried: Long = 0,
+    /** Kapiteldatei neben der Audiodatei („Buch.chapters.txt“ oder „Buch.cue“): Pfad|ETag */
+    val chapterSrc: String = "",
 ) {
     val durationMs: Long get() = tracks.sumOf { it.durationMs }
     val sizeBytes: Long get() = tracks.sumOf { it.size }
@@ -153,7 +155,7 @@ object Library {
                     async {
                         gate.withPermit {
                             val prev = old[draft.id]
-                            val known = prev != null && sameFiles(prev, draft) &&
+                            val known = prev != null && sameFiles(prev, draft) && prev.chapterSrc == draft.chapterSrc &&
                                 !(prev.coverFile.isEmpty() && draft.coverFile.startsWith("remote:"))
                             val b = if (known) prev!!
                             else runCatching { enrich(dav, draft) }.getOrElse {
@@ -195,19 +197,25 @@ object Library {
         val audio = entries.filter { !it.isDir && it.name.ext() in AUDIO }
         val dirs = entries.filter { it.isDir }
         val isRoot = depth == 0
-        if (!isRoot && audio.isNotEmpty()) {
+        // Mehrere große Dateien in einem Ordner (z. B. „Autor/Buch 1.mp3“, „Autor/Buch 2.mp3“) sind
+        // eigene Bücher; kleine Dateien sind Teile eines Buchs (CD-Tracks).
+        val separate = audio.size >= 2 && audio.all { it.size >= 100L * 1024 * 1024 }
+        if (!isRoot && audio.isNotEmpty() && !separate) {
             out += folderBook(dav, path, entries, dirs, parentName)
             return
         }
+        val authorHere = if (isRoot) "" else path.substringAfterLast('/')
         for (a in audio) {
             val base = a.name.substringBeforeLast('.')
-            val (author, title) = splitName(base, if (isRoot) "" else parentName)
+            val (author, title) = splitName(base, authorHere)
             // Bild gleichen Namens neben der Datei („Buch.mp3“ + „Buch.jpg“)
             val side = entries.firstOrNull { !it.isDir && it.name.ext() in IMAGES && it.name.substringBeforeLast('.') == base }
+            val chap = entries.firstOrNull { !it.isDir && (it.name == "$base.chapters.txt" || it.name == "$base.cue") }
             out += Book(
                 id = a.path, title = title, author = author,
                 tracks = listOf(Track(a.path, a.size, title, etag = a.etag)),
                 coverFile = side?.let { "remote:" + it.path } ?: "",
+                chapterSrc = chap?.let { it.path + "|" + it.etag } ?: "",
                 modified = a.modified,
             )
         }
@@ -270,6 +278,12 @@ object Library {
             }
         }
         book = book.copy(tracks = tracks)
+        // Eigene Kapiteldatei hat Vorrang vor den Kapiteln im ID3-Tag
+        if (book.chapterSrc.isNotEmpty() && book.tracks.size == 1) {
+            val text = runCatching { dav.get(book.chapterSrc.substringBefore('|'))?.decodeToString() }.getOrNull()
+            val list = text?.let { if (book.chapterSrc.substringBefore('|').ext() == "cue") Chapters.parseCue(it) else Chapters.parseTxt(it) }
+            if (!list.isNullOrEmpty()) book = book.copy(chapters = list.map { (ms, t) -> Chapter(t, 0, ms) })
+        }
         firstInfo?.let { info ->
             if (b.tracks.size == 1) {
                 // Einzeldatei: Titel aus dem Tag (Album passt bei Hörbüchern oft besser als der Titel)
