@@ -58,6 +58,9 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
     val offLabel = stringResource(R.string.off)
     var online by remember { mutableStateOf(Settings.onlineCovers) }
     var saveCovers by remember { mutableStateOf(Settings.saveCoversToCloud) }
+    var updates by remember { mutableStateOf(UpdateChecker.enabled(ctx)) }
+    val available by UpdateChecker.available.collectAsStateLifecycle()
+    val checking by UpdateChecker.checking.collectAsStateLifecycle()
     var confirmLogout by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
@@ -116,6 +119,30 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
             Text(stringResource(R.string.storage_used, bytes(used), bytes(Downloads.freeBytes())), style = MaterialTheme.typography.bodyMedium)
             if (used > 0) TextButton(onClick = { confirmDelete = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                 Text(stringResource(R.string.delete_all_downloads))
+            }
+        }
+
+        SectionLabel(stringResource(R.string.set_updates), Modifier.padding(top = 8.dp))
+        Card {
+            SwitchRow(stringResource(R.string.update_auto), stringResource(R.string.update_auto_explain), updates) {
+                updates = it; UpdateChecker.setEnabled(ctx, it)
+            }
+            Text(
+                when {
+                    checking -> stringResource(R.string.update_checking)
+                    available != null -> stringResource(R.string.update_available, available!!.version)
+                    else -> stringResource(R.string.update_none, BuildConfig.VERSION_NAME)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Row {
+                TextButton(onClick = { scope.launch { UpdateChecker.check(ctx, force = true) } }, enabled = !checking,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(stringResource(R.string.update_check_now)) }
+                if (available != null) {
+                    Spacer(Modifier.size(16.dp))
+                    TextButton(onClick = { UpdateInstaller.start(ctx, available!!) },
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(stringResource(R.string.update_now)) }
+                }
             }
         }
 

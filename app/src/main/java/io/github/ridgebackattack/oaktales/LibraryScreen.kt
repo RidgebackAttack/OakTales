@@ -134,6 +134,7 @@ fun LibraryScreen(openPlayer: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 modifier = Modifier.fillMaxSize(),
             ) {
+                item(span = { GridItemSpan(maxLineSpan) }) { UpdateBanner() }
                 if (current != null && !searching) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -199,6 +200,41 @@ fun LibraryScreen(openPlayer: () -> Unit) {
     }
     sheet?.let { b -> BookSheet(b, onDismiss = { sheet = null }, openPlayer = openPlayer) }
     if (sortSheet) SortSheet(sort, onDismiss = { sortSheet = false }) { Sorting.set(ctx, it) }
+}
+
+/** Hinweis auf eine neue Version mit Knopf zum Aktualisieren (nur sichtbar, wenn es eine gibt). */
+@Composable
+fun UpdateBanner() {
+    val ctx = LocalContext.current
+    val info by UpdateChecker.available.collectAsStateLifecycle()
+    val st by UpdateInstaller.state.collectAsStateLifecycle()
+    val i = info ?: return
+    Surface(color = MaterialTheme.colorScheme.tertiaryContainer, contentColor = Oak.forest, shape = RoundedCornerShape(20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.update_available, i.version), style = MaterialTheme.typography.titleSmall)
+                when (val s = st) {
+                    is UpdateInstaller.State.Loading -> LinearProgressIndicator(
+                        progress = { if (s.total > 0) s.done.toFloat() / s.total else 0f },
+                        color = Oak.forest, trackColor = Oak.wood, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    )
+                    is UpdateInstaller.State.Failed -> Text(s.message, style = MaterialTheme.typography.bodySmall)
+                    else -> Unit
+                }
+            }
+            when (st) {
+                is UpdateInstaller.State.Loading -> TextButton(onClick = { UpdateInstaller.cancel() }) {
+                    Text(stringResource(R.string.cancel), color = Oak.forest)
+                }
+                is UpdateInstaller.State.Ready -> TextButton(onClick = { UpdateInstaller.install(ctx) }) {
+                    Text(stringResource(R.string.update_install), color = Oak.forest)
+                }
+                else -> TextButton(onClick = { UpdateInstaller.start(ctx, i) }) {
+                    Text(stringResource(R.string.update_now), color = Oak.forest)
+                }
+            }
+        }
+    }
 }
 
 fun sortLabel(by: SortBy) = when (by) {

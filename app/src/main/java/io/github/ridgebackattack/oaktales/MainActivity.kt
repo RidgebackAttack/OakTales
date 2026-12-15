@@ -65,6 +65,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         if (Settings.ready) App.scope.launch { Progress.sync(force = true) }
+        App.scope.launch { UpdateChecker.check(this@MainActivity) }
     }
 }
 

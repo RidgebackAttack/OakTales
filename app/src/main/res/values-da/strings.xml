@@ -137,4 +137,17 @@
     <string name="group_by_author_hint">Overskrift for hver forfatter</string>
     <string name="no_author">Ukendt forfatter</string>
     <string name="volume_n">Bind %1$d</string>
+    <string name="set_updates">Opdateringer</string>
+    <string name="update_channel">App-opdateringer</string>
+    <string name="update_available">Version %1$s er tilgængelig</string>
+    <string name="update_tap">Tryk for at opdatere i appen.</string>
+    <string name="update_now">Opdatér</string>
+    <string name="update_install">Installér</string>
+    <string name="update_failed">Download mislykkedes. Prøv igen.</string>
+    <string name="update_bad_file">Den hentede fil passer ikke til denne app.</string>
+    <string name="update_auto">Søg automatisk efter opdateringer</string>
+    <string name="update_auto_explain">Spørger højst to gange om dagen hos GitHub. Installeres kun efter din bekræftelse.</string>
+    <string name="update_checking">Søger …</string>
+    <string name="update_none">Version %1$s er opdateret.</string>
+    <string name="update_check_now">Søg nu</string>
 </resources>

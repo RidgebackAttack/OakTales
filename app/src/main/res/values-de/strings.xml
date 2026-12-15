@@ -137,4 +137,17 @@
     <string name="group_by_author_hint">Überschrift je Autor</string>
     <string name="no_author">Unbekannter Autor</string>
     <string name="volume_n">Band %1$d</string>
+    <string name="set_updates">Updates</string>
+    <string name="update_channel">App-Updates</string>
+    <string name="update_available">Version %1$s ist verfügbar</string>
+    <string name="update_tap">Tippen, um in der App zu aktualisieren.</string>
+    <string name="update_now">Aktualisieren</string>
+    <string name="update_install">Installieren</string>
+    <string name="update_failed">Download fehlgeschlagen. Bitte erneut versuchen.</string>
+    <string name="update_bad_file">Die geladene Datei passt nicht zu dieser App.</string>
+    <string name="update_auto">Automatisch nach Updates suchen</string>
+    <string name="update_auto_explain">Fragt höchstens zweimal am Tag bei GitHub nach. Installiert wird nur nach Ihrer Bestätigung.</string>
+    <string name="update_checking">Suche …</string>
+    <string name="update_none">Version %1$s ist aktuell.</string>
+    <string name="update_check_now">Jetzt suchen</string>
 </resources>

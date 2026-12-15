@@ -15,6 +15,8 @@ class App : Application() {
         Downloads.init(this)
         Sorting.init(this)
         if (Settings.ready) scope.launch { Progress.sync(force = true) }
+        UpdateInstaller.cleanup(this)
+        scope.launch { UpdateChecker.check(this@App) }
     }
 
     companion object {

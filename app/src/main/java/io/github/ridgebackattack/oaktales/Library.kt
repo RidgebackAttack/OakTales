@@ -96,7 +96,7 @@ val naturalOrder = Comparator<String> { a, b ->
 }
 
 /** Erhöhen, wenn sich das Einlesen so ändert, dass bekannte Bücher neu gelesen werden müssen. */
-const val SCAN_VERSION = 3
+const val SCAN_VERSION = 4
 
 object Library {
     private lateinit var file: File
@@ -206,10 +206,8 @@ object Library {
         val audio = entries.filter { !it.isDir && it.name.ext() in AUDIO }
         val dirs = entries.filter { it.isDir }
         val isRoot = depth == 0
-        // Mehrere große Dateien in einem Ordner (z. B. „Autor/Buch 1.mp3“, „Autor/Buch 2.mp3“) sind
-        // eigene Bücher; kleine Dateien sind Teile eines Buchs (CD-Tracks).
-        val separate = audio.size >= 2 && audio.all { it.size >= 100L * 1024 * 1024 }
-        if (!isRoot && audio.isNotEmpty() && !separate) {
+        // Ein Ordner mit Audiodateien ist ein Buch – egal wie groß die Teile sind („01 Titel.mp3“ … „15 Titel.mp3“)
+        if (!isRoot && audio.isNotEmpty()) {
             out += folderBook(dav, path, entries, dirs, parentName)
             return
         }

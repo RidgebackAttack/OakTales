@@ -1,0 +1,2 @@
+• Updates direkt in der App: Hinweis in der Bibliothek, Laden und Installieren mit einem Tipp (abschaltbar in den Einstellungen)
+• Ein Ordner mit mehreren Audiodateien ist wieder immer ein Buch – auch bei großen Teilen; die Teile stehen in der Reihenfolge der Tracknummern

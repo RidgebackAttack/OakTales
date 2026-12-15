@@ -138,4 +138,17 @@
     <string name="group_by_author_hint">A heading for each author</string>
     <string name="no_author">Unknown author</string>
     <string name="volume_n">Vol. %1$d</string>
+    <string name="set_updates">Updates</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_tap">Tap to update in the app.</string>
+    <string name="update_now">Update</string>
+    <string name="update_install">Install</string>
+    <string name="update_failed">Download failed. Please try again.</string>
+    <string name="update_bad_file">The downloaded file does not match this app.</string>
+    <string name="update_auto">Check for updates automatically</string>
+    <string name="update_auto_explain">Asks GitHub at most twice a day. The update is installed only after you confirm.</string>
+    <string name="update_checking">Checking …</string>
+    <string name="update_none">Version %1$s is up to date.</string>
+    <string name="update_check_now">Check now</string>
 </resources>
