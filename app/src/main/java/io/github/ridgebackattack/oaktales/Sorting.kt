@@ -87,8 +87,8 @@ fun arrange(books: List<Book>, o: SortOptions, progress: Map<String, BookProgres
     val noAuthorLast = Comparator<Book> { a, b -> (a.author.isBlank()).compareTo(b.author.isBlank()) }
     val byTitle = compareBy<Book, String>(naturalOrder) { it.title }
     // Schlüssel einmal je Buch berechnen statt bei jedem Vergleich (Namen zerlegen ist teuer)
-    val keys = books.associate { it.id to Names.key(Names.parse(it.author), o.lastNameFirst) }
-    val authorKey = { b: Book -> keys.getValue(b.id) }
+    val authorKeys = books.associate { it.id to Names.key(Names.parse(it.author), o.lastNameFirst) }
+    val authorKey = { b: Book -> authorKeys.getValue(b.id) }
     var cmp: Comparator<Book> = when (o.by) {
         SortBy.TITLE -> byTitle
         SortBy.AUTHOR -> noAuthorLast.then(compareBy(naturalOrder, authorKey))
