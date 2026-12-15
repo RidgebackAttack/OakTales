@@ -107,7 +107,7 @@ object Library {
         file = File(ctx.filesDir, "library.json")
         coverDir = File(ctx.filesDir, "covers").apply { mkdirs() }
         runCatching {
-            val lf = json.decodeFromString<LibraryFile>(file.readText())
+            val lf = json.decodeFromString(LibraryFile.serializer(), file.readText())
             if (lf.folder == Settings.folder) {
                 _books.value = lf.books
                 scannedAt = lf.scannedAt

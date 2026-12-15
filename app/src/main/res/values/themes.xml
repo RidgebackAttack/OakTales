@@ -6,8 +6,5 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
     <color name="ot_ground">#F4F7F2</color>
-    <color name="ot_forest">#1F3A2E</color>
-    <color name="ot_canopy">#2F5D43</color>
-    <color name="ot_trunk">#A86A35</color>
     <color name="ot_mint">#E6EEE7</color>
 </resources>

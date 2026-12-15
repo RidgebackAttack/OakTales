@@ -128,7 +128,7 @@ object Id3 {
     private fun text(b: ByteArray, start: Int, size: Int): String? {
         if (size < 2) return null
         val enc = b[start].toInt()
-        return String(b, start + 1, size - 1, charset(enc)).trim('\u0000', ' ', '﻿')
+        return String(b, start + 1, size - 1, charset(enc)).trim('\u0000', ' ', '\uFEFF')
             .substringBefore('\u0000').trim()
     }
 
