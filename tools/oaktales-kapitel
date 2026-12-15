@@ -146,15 +146,17 @@ def main():
             files.append(p)
         else:
             print(f"Nicht gefunden: {p}", file=sys.stderr)
-    # Nur ganze Hörbücher in einer Datei: allein in ihrem Ordner oder lose direkt im angegebenen Ordner.
-    # Mehrere Dateien in einem Buchordner sind Teile eines Buchs und schon Kapitel für sich.
+    # Wie in OakTales: Ein Buch ist eine Datei, die allein in ihrem Ordner liegt, lose im angegebenen Ordner,
+    # oder eine von mehreren großen Dateien (≥ 40 MB, z. B. ein Roman je Datei im Autorenordner).
+    # Mehrere kleine Dateien in einem Ordner sind Teile eines Buchs und schon Kapitel für sich.
     roots = {os.path.realpath(p) for p in args.pfad if os.path.isdir(p)}
     by_dir = {}
     for f in files:
         by_dir.setdefault(os.path.dirname(f), []).append(f)
     todo = []
     for d, fl in by_dir.items():
-        if len(fl) == 1 or os.path.realpath(d) in roots:
+        big = all(os.path.getsize(f) >= 40 * 1024 * 1024 for f in fl)
+        if len(fl) == 1 or big or os.path.realpath(d) in roots:
             todo += fl
     written = [w for w in (process(f, args) for f in todo) if w]
     if written and not args.no_scan and not args.dry_run:

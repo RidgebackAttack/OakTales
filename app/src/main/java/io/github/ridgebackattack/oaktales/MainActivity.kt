@@ -78,7 +78,7 @@ private fun Root() {
         return
     }
     LaunchedEffect(Unit) {
-        if (Library.books.value.isEmpty() || System.currentTimeMillis() - Library.scannedAt > 6 * 3600_000L) Library.scan()
+        if (Library.books.value.isEmpty() || Library.outdated() || System.currentTimeMillis() - Library.scannedAt > 6 * 3600_000L) Library.scan()
     }
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     LaunchedEffect(Unit) {

@@ -1,0 +1,1 @@
+Reihen in einem Autorenordner (ein Roman je Datei, z. B. „Jörg Maurer/01 Föhnlage.mp3“) sind wieder eigene Bücher und stehen in der Reihenfolge der Nummern. Nach einem Update liest die App die Bibliothek automatisch neu ein, wenn nötig.
