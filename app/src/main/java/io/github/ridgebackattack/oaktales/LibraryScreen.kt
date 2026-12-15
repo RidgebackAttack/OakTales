@@ -105,7 +105,7 @@ fun LibraryScreen(openPlayer: () -> Unit) {
                 )
                 IconButton(onClick = { searching = false; query = "" }) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
             } else {
-                OakLogo(30.dp)
+                AppLogo(34.dp)
                 Spacer(Modifier.width(10.dp))
                 Text("OakTales", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
@@ -168,7 +168,7 @@ fun LibraryScreen(openPlayer: () -> Unit) {
 @Composable
 private fun EmptyLibrary(scanning: Boolean, error: String?, nothing: Boolean) {
     Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        OakLogo(80.dp, canopy = MaterialTheme.colorScheme.outlineVariant, trunk = MaterialTheme.colorScheme.outline)
+        AppLogo(96.dp, alpha = 0.5f)
         Spacer(Modifier.height(16.dp))
         Text(
             when {

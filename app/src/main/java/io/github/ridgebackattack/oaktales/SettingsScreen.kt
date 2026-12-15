@@ -122,7 +122,7 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
         SectionLabel(stringResource(R.string.set_about), Modifier.padding(top = 8.dp))
         Card {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OakLogo(36.dp)
+                AppLogo(40.dp)
                 Spacer(Modifier.size(12.dp))
                 Column {
                     Text("OakTales ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.titleMedium)

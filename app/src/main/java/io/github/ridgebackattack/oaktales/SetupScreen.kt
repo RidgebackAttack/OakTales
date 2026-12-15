@@ -135,7 +135,7 @@ private fun LoginScreen() {
             .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        OakLogo(120.dp, net = Oak.net)
+        AppLogo(130.dp)
         Text("OakTales", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
         Text(
             stringResource(R.string.tagline), style = MaterialTheme.typography.bodyLarge,

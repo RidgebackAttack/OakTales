@@ -157,6 +157,15 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
+/** Das OakTales-Logo (wie das App-Icon: Eiche hinter offenem Buch mit Note). */
+@Composable
+fun AppLogo(size: Dp, modifier: Modifier = Modifier, alpha: Float = 1f) {
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(R.drawable.logo_app),
+        contentDescription = null, alpha = alpha, modifier = modifier.size(size),
+    )
+}
+
 /** Die Eiche aus dem OakTrails-Logo (Krone als Wolke, optional mit Netz). */
 @Composable
 fun OakLogo(size: Dp, modifier: Modifier = Modifier, canopy: Color = Oak.canopy, trunk: Color = Oak.trunk, net: Color? = null) {
