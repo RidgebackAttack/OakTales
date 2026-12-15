@@ -69,10 +69,28 @@ object Settings {
         get() = sp.getFloat("speed", 1.0f)
         set(v) = sp.edit { putFloat("speed", v) }
 
-    /** Beim Fortsetzen ein paar Sekunden zurückspringen, damit man wieder hineinfindet. */
+    /** Beim Fortsetzen zurückspringen: feste Sekunden oder -1 = automatisch nach Pausenlänge. */
     var rewindOnResumeSec: Int
-        get() = sp.getInt("rewindOnResume", 3)
-        set(v) = sp.edit { putInt("rewindOnResume", v) }
+        get() = sp.getInt("rewindOnResume2", AUTO_REWIND)
+        set(v) = sp.edit { putInt("rewindOnResume2", v) }
+
+    const val AUTO_REWIND = -1
+
+    /**
+     * Wie weit beim Fortsetzen zurückgesprungen wird (ms). Automatisch: je länger die Pause, desto weiter –
+     * nach der Ampel kaum, nach einer Nacht eine halbe Minute.
+     */
+    fun rewindFor(pauseMs: Long): Long {
+        val fixed = rewindOnResumeSec
+        if (fixed != AUTO_REWIND) return fixed * 1000L
+        return when {
+            pauseMs < 20_000 -> 0
+            pauseMs < 5 * 60_000 -> 2_000
+            pauseMs < 60 * 60_000 -> 10_000
+            pauseMs < 24 * 3600_000L -> 20_000
+            else -> 30_000
+        }
+    }
 
     /** Fehlende Cover online suchen (Open Library). */
     var onlineCovers: Boolean

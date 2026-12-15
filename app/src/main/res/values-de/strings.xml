@@ -150,4 +150,5 @@
     <string name="update_checking">Suche …</string>
     <string name="update_none">Version %1$s ist aktuell.</string>
     <string name="update_check_now">Jetzt suchen</string>
+    <string name="auto">Automatisch</string>
 </resources>

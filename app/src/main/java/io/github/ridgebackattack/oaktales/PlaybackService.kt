@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -83,9 +84,32 @@ class PlaybackService : MediaSessionService() {
         session = MediaSession.Builder(this, AudiobookPlayer(exo))
             .setSessionActivity(open)
             .setCallback(callback)
+            .setMediaButtonPreferences(skipButtons())
             .build()
         setMediaNotificationProvider(
             DefaultMediaNotificationProvider.Builder(this).build().apply { setSmallIcon(R.drawable.ic_notification) }
+        )
+    }
+
+    /** Knöpfe in Benachrichtigung und Sperrbildschirm: zurück/vor um die eingestellten Sekunden. */
+    private fun skipButtons(): List<CommandButton> {
+        val back = when (Settings.skipBackSec) {
+            10 -> CommandButton.ICON_SKIP_BACK_10
+            15 -> CommandButton.ICON_SKIP_BACK_15
+            30 -> CommandButton.ICON_SKIP_BACK_30
+            else -> CommandButton.ICON_SKIP_BACK
+        }
+        val fwd = when (Settings.skipForwardSec) {
+            10 -> CommandButton.ICON_SKIP_FORWARD_10
+            15 -> CommandButton.ICON_SKIP_FORWARD_15
+            30 -> CommandButton.ICON_SKIP_FORWARD_30
+            else -> CommandButton.ICON_SKIP_FORWARD
+        }
+        return listOf(
+            CommandButton.Builder(back).setPlayerCommand(Player.COMMAND_SEEK_BACK)
+                .setDisplayName(getString(R.string.skip_back, Settings.skipBackSec)).setSlots(CommandButton.SLOT_BACK).build(),
+            CommandButton.Builder(fwd).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
+                .setDisplayName(getString(R.string.skip_forward, Settings.skipForwardSec)).setSlots(CommandButton.SLOT_FORWARD).build(),
         )
     }
 
@@ -220,31 +244,39 @@ class AudiobookPlayer(player: Player) : ForwardingPlayer(player) {
         }
     }
 
-    /** Wo angehalten wurde (-1 = seitdem gesprungen oder nie angehalten). */
-    private var pausedAt = -1L
+    /** Wo und wann angehalten wurde (-1 = seitdem gesprungen oder nie angehalten). */
+    private var pausedPos = -1L
+    private var pausedTime = 0L
 
-    override fun pause() {
-        super.pause()
-        pausedAt = currentPosition
+    init {
+        // Auch Pausen, die nicht über die Session kommen (Kopfhörer gezogen, Anruf), zählen
+        player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (!isPlaying && player.playbackState == Player.STATE_READY && !player.playWhenReady) {
+                    pausedPos = player.currentPosition
+                    pausedTime = System.currentTimeMillis()
+                }
+            }
+        })
     }
 
     override fun seekTo(mediaItemIndex: Int, positionMs: Long) {
-        pausedAt = -1
+        pausedPos = -1
         super.seekTo(mediaItemIndex, positionMs)
     }
 
     override fun seekTo(positionMs: Long) {
-        pausedAt = -1
+        pausedPos = -1
         super.seekTo(positionMs)
     }
 
     override fun play() {
         // Nur nach einer echten Pause zurückspringen, nicht nach einem Sprung zu Kapitel oder Lesezeichen
-        if (!isPlaying && pausedAt >= 0 && kotlin.math.abs(currentPosition - pausedAt) < 1500) {
-            val back = Settings.rewindOnResumeSec * 1000L
-            if (back > 0 && currentPosition > back) super.seekTo(currentPosition - back)
+        if (!isPlaying && pausedPos >= 0 && kotlin.math.abs(currentPosition - pausedPos) < 1500) {
+            val back = Settings.rewindFor(System.currentTimeMillis() - pausedTime)
+            if (back > 0) super.seekTo((currentPosition - back).coerceAtLeast(0))
         }
-        pausedAt = -1
+        pausedPos = -1
         super.play()
     }
 }

@@ -74,6 +74,8 @@ data class Book(
 private data class LibraryFile(val folder: String = "", val books: List<Book> = emptyList(), val scannedAt: Long = 0)
 
 private val AUDIO = setOf("mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav")
+/** Dateitypen, aus denen Titel, Cover und Kapitel gelesen werden. */
+private val TAGGED = setOf("mp3", "m4b", "m4a", "mp4")
 private val IMAGES = setOf("jpg", "jpeg", "png", "webp")
 private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
 
@@ -96,7 +98,7 @@ val naturalOrder = Comparator<String> { a, b ->
 }
 
 /** Erhöhen, wenn sich das Einlesen so ändert, dass bekannte Bücher neu gelesen werden müssen. */
-const val SCAN_VERSION = 6
+const val SCAN_VERSION = 7
 
 object Library {
     private lateinit var file: File
@@ -282,12 +284,14 @@ object Library {
     private fun enrich(dav: WebDav, b: Book): Book {
         var book = b
         val coverKey = sha1(b.id)
-        val mp3s = b.tracks.withIndex().filter { it.value.path.ext() == "mp3" }
+        val mp3s = b.tracks.withIndex().filter { it.value.path.ext() in TAGGED }
         var tracks = b.tracks
         var firstInfo: Mp3Info? = null
         val order = HashMap<Int, Pair<Int, Int>>() // Index -> (CD, Track) aus dem Tag
         for ((i, t) in mp3s) {
-            val info = runCatching { Id3.read(dav, t.path, t.size) }.getOrNull() ?: continue
+            val info = runCatching {
+                if (t.path.ext() == "mp3") Id3.read(dav, t.path, t.size) else Mp4.read(dav, t.path, t.size)
+            }.getOrNull() ?: continue
             if (firstInfo == null) firstInfo = info
             if (info.track > 0) order[i] = info.disc to info.track
             tracks = tracks.toMutableList().also { list ->

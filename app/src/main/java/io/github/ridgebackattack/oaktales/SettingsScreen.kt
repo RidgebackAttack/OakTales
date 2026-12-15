@@ -56,6 +56,7 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
     var fwd by remember { mutableIntStateOf(Settings.skipForwardSec) }
     var resume by remember { mutableIntStateOf(Settings.rewindOnResumeSec) }
     val offLabel = stringResource(R.string.off)
+    val autoLabel = stringResource(R.string.auto)
     var online by remember { mutableStateOf(Settings.onlineCovers) }
     var saveCovers by remember { mutableStateOf(Settings.saveCoversToCloud) }
     var updates by remember { mutableStateOf(UpdateChecker.enabled(ctx)) }
@@ -108,7 +109,9 @@ fun SettingsScreen(changeFolder: () -> Unit, onLogout: () -> Unit) {
             Text(stringResource(R.string.skip_forward_setting), style = MaterialTheme.typography.labelLarge)
             Choices(listOf(10, 15, 30, 60), fwd, { "$it s" }) { fwd = it; Settings.skipForwardSec = it }
             Text(stringResource(R.string.rewind_on_resume), style = MaterialTheme.typography.labelLarge)
-            Choices(listOf(0, 3, 5, 10), resume, { if (it == 0) offLabel else "$it s" }) {
+            Choices(listOf(Settings.AUTO_REWIND, 0, 3, 5, 10), resume, {
+                when (it) { Settings.AUTO_REWIND -> autoLabel; 0 -> offLabel; else -> "$it s" }
+            }) {
                 resume = it; Settings.rewindOnResumeSec = it
             }
             Text(stringResource(R.string.buttons_explain), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
