@@ -28,8 +28,8 @@ android {
         }
     }
 
-    // Release-Signatur: Der Schlüssel liegt nur als GitHub-Secret (SIGNING_KEYSTORE, Base64)
-    // und wird im CI nach app/release.jks geschrieben. Lokal ohne Schlüssel: Debug-Signatur.
+    // Release-Signatur: Schlüssel wird im CI aus app/release.jks.enc entschlüsselt (Passwort = Secret SIGNING_PASSWORD).
+    // Ohne Passwort wird mit dem Debug-Schlüssel signiert.
     val signingPassword = System.getenv("SIGNING_PASSWORD")
     val releaseKeystore = file("release.jks")
     signingConfigs {

@@ -19,7 +19,7 @@ Hörbuch-Player für Android, der Hörbücher direkt aus der eigenen Nextcloud (
 
 ## Bauen
 
-Jeder Push auf `main` baut die APK über GitHub Actions. Ein Release entsteht, wenn `versionName` in `app/build.gradle.kts` neu ist und die Secrets `SIGNING_KEYSTORE` (Schlüssel als Base64) und `SIGNING_PASSWORD` gesetzt sind. Updates lassen sich mit Obtainium beziehen.
+Jeder Push auf `main` baut die APK über GitHub Actions. Ein Release entsteht, wenn `versionName` in `app/build.gradle.kts` neu ist und das Secret `SIGNING_PASSWORD` gesetzt ist (der Schlüssel liegt verschlüsselt als `app/release.jks.enc` im Repo). Updates lassen sich mit Obtainium beziehen.
 
 ## Lizenz
 

@@ -13,7 +13,6 @@ jobs:
     runs-on: ubuntu-latest
     env:
       SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-      SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,10 +42,10 @@ jobs:
             echo "NEW_RELEASE=true" >> "$GITHUB_ENV"
           fi
 
-      # Der Signaturschlüssel liegt nur als Secret (Base64), nie im Repository.
-      - name: Signaturschlüssel bereitstellen
-        if: env.SIGNING_KEYSTORE != '' && env.SIGNING_PASSWORD != ''
-        run: echo "$SIGNING_KEYSTORE" | base64 -d > app/release.jks
+      # Release-Schlüssel liegt verschlüsselt im Repo; das Passwort steht im Secret SIGNING_PASSWORD.
+      - name: Signaturschlüssel entschlüsseln
+        if: env.SIGNING_PASSWORD != ''
+        run: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in app/release.jks.enc -out app/release.jks -pass env:SIGNING_PASSWORD
 
       - name: Build
         run: gradle testReleaseUnitTest assembleRelease --no-daemon --stacktrace
@@ -73,7 +72,7 @@ jobs:
           path: OakTales-*.apk
 
       - name: Release veröffentlichen
-        if: env.SIGNING_KEYSTORE != '' && env.SIGNING_PASSWORD != '' && env.NEW_RELEASE == 'true' && github.ref == 'refs/heads/main'
+        if: env.SIGNING_PASSWORD != '' && env.NEW_RELEASE == 'true' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
