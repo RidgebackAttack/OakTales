@@ -1,0 +1,82 @@
+name: APK bauen
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.9.1
+
+      # Version aus app/build.gradle.kts; ein Release entsteht nur, wenn es den Tag v<Version> noch nicht gibt.
+      - name: Version ermitteln
+        run: |
+          VERSION=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          VCODE=$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts)
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "VCODE=$VCODE" >> "$GITHUB_ENV"
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "NEW_RELEASE=false" >> "$GITHUB_ENV"
+            echo "::notice::Version $VERSION ist bereits veröffentlicht – es wird nur gebaut. Für ein Release versionCode/versionName erhöhen."
+          else
+            echo "NEW_RELEASE=true" >> "$GITHUB_ENV"
+          fi
+
+      # Der Signaturschlüssel liegt nur als Secret (Base64), nie im Repository.
+      - name: Signaturschlüssel bereitstellen
+        if: env.SIGNING_KEYSTORE != '' && env.SIGNING_PASSWORD != ''
+        run: echo "$SIGNING_KEYSTORE" | base64 -d > app/release.jks
+
+      - name: Build
+        run: gradle testReleaseUnitTest assembleRelease --no-daemon --stacktrace
+
+      - name: Lint
+        run: |
+          gradle :app:lintRelease --no-daemon || { cat app/build/reports/lint-results-release.txt; exit 1; }
+          cat app/build/reports/lint-results-release.txt
+
+      - name: Schlüssel entfernen
+        if: always()
+        run: rm -f app/release.jks
+
+      - name: APK umbenennen
+        run: |
+          D=app/build/outputs/apk/release
+          ls -la $D
+          cp $D/app-universal-release*.apk "OakTales-$VERSION.apk"
+          cp $D/app-arm64-v8a-release*.apk "OakTales-$VERSION-arm64-v8a.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OakTales-APK
+          path: OakTales-*.apk
+
+      - name: Release veröffentlichen
+        if: env.SIGNING_KEYSTORE != '' && env.SIGNING_PASSWORD != '' && env.NEW_RELEASE == 'true' && github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: OakTales ${{ env.VERSION }}
+          body_path: fastlane/metadata/android/de-DE/changelogs/${{ env.VCODE }}.txt
+          files: OakTales-*.apk

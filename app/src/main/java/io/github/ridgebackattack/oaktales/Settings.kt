@@ -1,0 +1,84 @@
+package io.github.ridgebackattack.oaktales
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Zugangsdaten zur eigenen Nextcloud (bzw. zu einem beliebigen WebDAV-Server). */
+data class Account(
+    val server: String,      // z. B. https://cloud.oaktrail.de
+    val user: String,
+    val password: String,    // App-Passwort
+    val davRoot: String,     // WebDAV-Stamm der Dateien des Benutzers
+)
+
+object Settings {
+    private lateinit var sp: SharedPreferences
+
+    private val _account = MutableStateFlow<Account?>(null)
+    val accountFlow: StateFlow<Account?> = _account
+    val account: Account? get() = _account.value
+
+    private val _folder = MutableStateFlow("")
+    /** Hörbuch-Ordner relativ zum WebDAV-Stamm, ohne führenden Schrägstrich. */
+    val folderFlow: StateFlow<String> = _folder
+    val folder: String get() = _folder.value
+
+    fun init(ctx: Context) {
+        sp = ctx.getSharedPreferences("oaktales", Context.MODE_PRIVATE)
+        val server = sp.getString("server", "") ?: ""
+        val user = sp.getString("user", "") ?: ""
+        val pass = Secrets.open(sp.getString("password", "") ?: "")
+        val dav = sp.getString("davRoot", "") ?: ""
+        _account.value = if (server.isNotEmpty() && user.isNotEmpty() && dav.isNotEmpty()) Account(server, user, pass, dav) else null
+        _folder.value = sp.getString("folder", "") ?: ""
+    }
+
+    fun setAccount(a: Account?) {
+        sp.edit {
+            putString("server", a?.server ?: "")
+            putString("user", a?.user ?: "")
+            putString("password", a?.password?.let { Secrets.seal(it) } ?: "")
+            putString("davRoot", a?.davRoot ?: "")
+        }
+        _account.value = a
+    }
+
+    fun setFolder(f: String) {
+        val clean = f.trim('/')
+        sp.edit { putString("folder", clean) }
+        _folder.value = clean
+    }
+
+    /** Ist alles eingerichtet (Anmeldung und Hörbuch-Ordner)? */
+    val ready: Boolean get() = account != null && sp.getBoolean("folderChosen", false)
+
+    fun markFolderChosen() = sp.edit { putBoolean("folderChosen", true) }
+
+    var skipBackSec: Int
+        get() = sp.getInt("skipBack", 30)
+        set(v) = sp.edit { putInt("skipBack", v) }
+
+    var skipForwardSec: Int
+        get() = sp.getInt("skipForward", 30)
+        set(v) = sp.edit { putInt("skipForward", v) }
+
+    var speed: Float
+        get() = sp.getFloat("speed", 1.0f)
+        set(v) = sp.edit { putFloat("speed", v) }
+
+    /** Beim Fortsetzen ein paar Sekunden zurückspringen, damit man wieder hineinfindet. */
+    var rewindOnResumeSec: Int
+        get() = sp.getInt("rewindOnResume", 3)
+        set(v) = sp.edit { putInt("rewindOnResume", v) }
+
+    fun logout() {
+        setAccount(null)
+        sp.edit { putBoolean("folderChosen", false); putString("folder", "") }
+        _folder.value = ""
+    }
+
+    fun webDav(): WebDav? = account?.let { WebDav(it.davRoot) }
+}

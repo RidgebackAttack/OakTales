@@ -1,0 +1,304 @@
+package io.github.ridgebackattack.oaktales
+
+import android.content.Context
+import android.util.Log
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.security.MessageDigest
+
+@Serializable
+data class Track(
+    val path: String,          // relativ zum WebDAV-Stamm
+    val size: Long,
+    val title: String,
+    val durationMs: Long = 0,
+    val etag: String = "",
+)
+
+@Serializable
+data class Chapter(
+    val title: String,
+    val track: Int,
+    val startMs: Long,
+)
+
+@Serializable
+data class Book(
+    val id: String,            // Pfad der Datei bzw. des Ordners (relativ zum WebDAV-Stamm)
+    val title: String,
+    val author: String = "",
+    val tracks: List<Track>,
+    val chapters: List<Chapter> = emptyList(),
+    val coverFile: String = "", // lokaler Dateiname im Cover-Zwischenspeicher
+    val modified: Long = 0,
+) {
+    val durationMs: Long get() = tracks.sumOf { it.durationMs }
+    val sizeBytes: Long get() = tracks.sumOf { it.size }
+
+    /** Absolute Position im ganzen Buch. */
+    fun absolute(track: Int, posMs: Long): Long = tracks.take(track).sumOf { it.durationMs } + posMs
+
+    /** Kapitel, in dem eine Position liegt (Index in [chapters], -1 = keins). */
+    fun chapterAt(track: Int, posMs: Long): Int =
+        chapters.indexOfLast { it.track < track || (it.track == track && it.startMs <= posMs) }
+
+    /** Ende eines Kapitels (Track, Position); bei Mehrteilern das Ende der Datei. */
+    fun chapterEnd(index: Int): Pair<Int, Long> {
+        val c = chapters[index]
+        val next = chapters.getOrNull(index + 1)
+        return if (next != null && next.track == c.track) c.track to next.startMs
+        else c.track to tracks[c.track].durationMs
+    }
+}
+
+@Serializable
+private data class LibraryFile(val folder: String = "", val books: List<Book> = emptyList(), val scannedAt: Long = 0)
+
+private val AUDIO = setOf("mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav")
+private val IMAGES = setOf("jpg", "jpeg", "png", "webp")
+private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
+
+fun String.ext() = substringAfterLast('.', "").lowercase()
+fun sha1(s: String): String = MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
+    .joinToString("") { "%02x".format(it) }
+
+/** Natürliche Sortierung: „Teil 2“ vor „Teil 10“. */
+val naturalOrder = Comparator<String> { a, b ->
+    val ra = Regex("\\d+|\\D+").findAll(a.lowercase()).map { it.value }.toList()
+    val rb = Regex("\\d+|\\D+").findAll(b.lowercase()).map { it.value }.toList()
+    for (i in 0 until minOf(ra.size, rb.size)) {
+        val x = ra[i]
+        val y = rb[i]
+        val c = if (x[0].isDigit() && y[0].isDigit()) (x.toBigInteger().compareTo(y.toBigInteger()))
+        else x.compareTo(y)
+        if (c != 0) return@Comparator c
+    }
+    ra.size - rb.size
+}
+
+object Library {
+    private lateinit var file: File
+    lateinit var coverDir: File
+        private set
+
+    private val _books = MutableStateFlow<List<Book>>(emptyList())
+    val books: StateFlow<List<Book>> = _books
+
+    private val _scanning = MutableStateFlow(false)
+    val scanning: StateFlow<Boolean> = _scanning
+
+    private val _error = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = _error
+
+    var scannedAt = 0L
+        private set
+
+    fun init(ctx: Context) {
+        file = File(ctx.filesDir, "library.json")
+        coverDir = File(ctx.filesDir, "covers").apply { mkdirs() }
+        runCatching {
+            val lf = json.decodeFromString<LibraryFile>(file.readText())
+            if (lf.folder == Settings.folder) {
+                _books.value = lf.books
+                scannedAt = lf.scannedAt
+            }
+        }
+    }
+
+    fun book(id: String): Book? = _books.value.firstOrNull { it.id == id }
+
+    fun clear() {
+        _books.value = emptyList()
+        scannedAt = 0
+        file.delete()
+        coverDir.listFiles()?.forEach { it.delete() }
+    }
+
+    private fun save() {
+        runCatching {
+            val tmp = File(file.path + ".tmp")
+            tmp.writeText(json.encodeToString(LibraryFile.serializer(), LibraryFile(Settings.folder, _books.value, scannedAt)))
+            tmp.renameTo(file)
+        }
+    }
+
+    /**
+     * Durchsucht den Hörbuch-Ordner. Bekannte, unveränderte Bücher werden übernommen; nur neue oder
+     * geänderte Dateien werden angefasst (ID3-Tag und erster Rahmen, wenige KB je Datei).
+     */
+    suspend fun scan() = withContext(Dispatchers.IO) {
+        val dav = Settings.webDav() ?: return@withContext
+        if (_scanning.value) return@withContext
+        _scanning.value = true
+        _error.value = null
+        try {
+            val old = _books.value.associateBy { it.id }
+            val found = mutableListOf<Book>()
+            collect(dav, Settings.folder, 0, "", found)
+            val gate = Semaphore(4)
+            val result = coroutineScope {
+                found.map { draft ->
+                    async {
+                        gate.withPermit {
+                            val prev = old[draft.id]
+                            if (prev != null && sameFiles(prev, draft)) prev
+                            else runCatching { enrich(dav, draft) }.getOrElse {
+                                Log.w("OakTales", "Konnte ${draft.id} nicht lesen", it)
+                                draft
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            _books.value = result.sortedWith(compareBy<Book, String>(naturalOrder) { it.title })
+            scannedAt = System.currentTimeMillis()
+            save()
+            // Nicht mehr gebrauchte Cover aufräumen
+            val used = result.map { it.coverFile }.toSet()
+            coverDir.listFiles()?.filter { it.name !in used }?.forEach { it.delete() }
+        } catch (e: Exception) {
+            Log.w("OakTales", "Scan fehlgeschlagen", e)
+            _error.value = e.message ?: e.javaClass.simpleName
+        } finally {
+            _scanning.value = false
+        }
+    }
+
+    private fun sameFiles(a: Book, b: Book): Boolean =
+        a.tracks.size == b.tracks.size && a.tracks.zip(b.tracks).all { (x, y) ->
+            x.path == y.path && x.size == y.size && (x.etag.isEmpty() || y.etag.isEmpty() || x.etag == y.etag)
+        }
+
+    /**
+     * Ordnerregeln:
+     * - eine Audiodatei direkt in einem Sammelordner = ein Buch
+     * - ein Ordner mit Audiodateien = ein Buch (Unterordner wie „CD 1“, „CD 2“ gehören dazu)
+     * - ein Ordner ohne Audiodateien ist ein Sammelordner (z. B. pro Autor) und wird weiter durchsucht
+     */
+    private fun collect(dav: WebDav, path: String, depth: Int, parentName: String, out: MutableList<Book>) {
+        val entries = dav.list(path)
+        val audio = entries.filter { !it.isDir && it.name.ext() in AUDIO }
+        val dirs = entries.filter { it.isDir }
+        val isRoot = depth == 0
+        if (!isRoot && audio.isNotEmpty()) {
+            out += folderBook(dav, path, entries, dirs, parentName)
+            return
+        }
+        for (a in audio) {
+            val (author, title) = splitName(a.name.substringBeforeLast('.'), if (isRoot) "" else parentName)
+            out += Book(
+                id = a.path, title = title, author = author,
+                tracks = listOf(Track(a.path, a.size, title, etag = a.etag)),
+                modified = a.modified,
+            )
+        }
+        if (depth < 4) for (d in dirs) collect(dav, d.path, depth + 1, d.name, out)
+    }
+
+    private fun folderBook(dav: WebDav, path: String, entries: List<DavEntry>, dirs: List<DavEntry>, parentName: String): Book {
+        val files = entries.filter { !it.isDir }.toMutableList()
+        // Unterordner (CD 1, CD 2 …) einsammeln
+        for (d in dirs.sortedWith(compareBy<DavEntry, String>(naturalOrder) { it.name })) {
+            runCatching { dav.list(d.path) }.getOrNull()?.filter { !it.isDir }?.let { files += it }
+        }
+        val audio = files.filter { it.name.ext() in AUDIO }
+            .sortedWith(compareBy<DavEntry, String>(naturalOrder) { it.path.substringBeforeLast('/') }
+                .thenBy(naturalOrder) { it.name })
+        val name = path.substringAfterLast('/')
+        val (author, title) = splitName(name, parentName)
+        val image = files.filter { it.name.ext() in IMAGES }.minByOrNull {
+            val n = it.name.lowercase()
+            when {
+                n.startsWith("cover") -> 0
+                n.startsWith("folder") -> 1
+                n.startsWith("front") -> 2
+                else -> 3
+            }
+        }
+        return Book(
+            id = path, title = title, author = author,
+            tracks = audio.map { Track(it.path, it.size, it.name.substringBeforeLast('.'), etag = it.etag) },
+            coverFile = image?.let { "remote:" + it.path } ?: "",
+            modified = audio.maxOfOrNull { it.modified } ?: 0,
+        )
+    }
+
+    /** „Autor - Titel“ aufteilen; sonst Autor aus dem übergeordneten Ordner. */
+    private fun splitName(name: String, parentAuthor: String): Pair<String, String> {
+        val parts = name.split(" - ", " – ", limit = 2)
+        return if (parts.size == 2 && parentAuthor.isEmpty()) parts[0].trim() to parts[1].trim()
+        else parentAuthor to name.trim()
+    }
+
+    /** Dauer, ID3-Angaben, Kapitel und Cover ergänzen. */
+    private fun enrich(dav: WebDav, b: Book): Book {
+        var book = b
+        val coverKey = sha1(b.id)
+        val mp3s = b.tracks.withIndex().filter { it.value.path.ext() == "mp3" }
+        var tracks = b.tracks
+        var firstInfo: Mp3Info? = null
+        for ((i, t) in mp3s) {
+            val info = runCatching { Id3.read(dav, t.path, t.size) }.getOrNull() ?: continue
+            if (firstInfo == null) firstInfo = info
+            tracks = tracks.toMutableList().also { list ->
+                list[i] = t.copy(
+                    durationMs = info.durationMs,
+                    title = if (b.tracks.size > 1) info.title ?: t.title else t.title,
+                )
+            }
+            if (b.tracks.size == 1 && info.chapters.isNotEmpty()) {
+                book = book.copy(chapters = info.chapters.map { (ms, title) -> Chapter(title, 0, ms) })
+            }
+        }
+        book = book.copy(tracks = tracks)
+        firstInfo?.let { info ->
+            if (b.tracks.size == 1) {
+                // Einzeldatei: Titel aus dem Tag (Album passt bei Hörbüchern oft besser als der Titel)
+                val t = info.album ?: info.title
+                if (!t.isNullOrBlank()) book = book.copy(title = t)
+            }
+            if (book.author.isEmpty() && !info.artist.isNullOrBlank()) book = book.copy(author = info.artist)
+        }
+        // Mehrteiler ohne eigene Kapitel: jede Datei ist ein Kapitel
+        if (book.chapters.isEmpty() && book.tracks.size > 1) {
+            book = book.copy(chapters = book.tracks.mapIndexed { i, t -> Chapter(t.title, i, 0) })
+        }
+        // Cover: Bilddatei im Ordner, sonst eingebettetes Bild
+        val target = File(coverDir, "$coverKey.img")
+        val coverBytes: ByteArray? = if (book.coverFile.startsWith("remote:")) {
+            runCatching { dav.get(book.coverFile.removePrefix("remote:")) }.getOrNull()
+        } else null
+        val bytes = coverBytes ?: firstInfo?.cover
+        book = if (bytes != null && bytes.isNotEmpty()) {
+            target.writeBytes(bytes)
+            book.copy(coverFile = target.name)
+        } else book.copy(coverFile = "")
+        return book
+    }
+
+    fun coverOf(b: Book): File? = b.coverFile.takeIf { it.isNotEmpty() && !it.startsWith("remote:") }
+        ?.let { File(coverDir, it) }?.takeIf { it.exists() }
+
+    /** Dauer einer Datei nachtragen, wenn der Player sie genauer kennt. */
+    fun updateDuration(bookId: String, track: Int, durationMs: Long) {
+        val list = _books.value
+        val i = list.indexOfFirst { it.id == bookId }
+        if (i < 0 || durationMs <= 0) return
+        val b = list[i]
+        val t = b.tracks.getOrNull(track) ?: return
+        if (kotlin.math.abs(t.durationMs - durationMs) < 2000) return
+        val nb = b.copy(tracks = b.tracks.toMutableList().also { it[track] = t.copy(durationMs = durationMs) })
+        _books.value = list.toMutableList().also { it[i] = nb }
+        save()
+    }
+}

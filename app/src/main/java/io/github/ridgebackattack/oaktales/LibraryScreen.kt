@@ -1,0 +1,305 @@
+package io.github.ridgebackattack.oaktales
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
+
+enum class Filter { ALL, STARTED, NEW, OFFLINE }
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun LibraryScreen(openPlayer: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val books by Library.books.collectAsStateLifecycle()
+    val scanning by Library.scanning.collectAsStateLifecycle()
+    val error by Library.error.collectAsStateLifecycle()
+    val progress by Progress.data.collectAsStateLifecycle()
+    val dlChanged by Downloads.changed.collectAsState()
+    var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    var sheet by remember { mutableStateOf<Book?>(null) }
+
+    val offline = remember(books, dlChanged) { books.filter { Downloads.isOffline(it) }.map { it.id }.toSet() }
+    val shown = books.filter { b ->
+        val st = statusOf(b, progress.books[b.id])
+        val f = when (filter) {
+            Filter.ALL -> true
+            Filter.STARTED -> st.started && !st.finished
+            Filter.NEW -> !st.started
+            Filter.OFFLINE -> b.id in offline
+        }
+        f && (query.isBlank() || b.title.contains(query, true) || b.author.contains(query, true))
+    }
+    val current = progress.books.entries.filter { !it.value.finished && it.value.updatedAt > 0 }
+        .sortedByDescending { it.value.updatedAt }
+        .firstNotNullOfOrNull { e -> books.firstOrNull { it.id == e.key } }
+
+    Column(Modifier.fillMaxSize()) {
+        // Kopfzeile
+        Row(Modifier.fillMaxWidth().height(64.dp).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (searching) {
+                OutlinedTextField(
+                    query, { query = it }, singleLine = true, modifier = Modifier.weight(1f),
+                    placeholder = { Text(stringResource(R.string.search_hint)) },
+                )
+                IconButton(onClick = { searching = false; query = "" }) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+            } else {
+                OakLogo(30.dp)
+                Spacer(Modifier.width(10.dp))
+                Text("OakTales", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
+                IconButton(onClick = { scope.launch { Library.scan() } }, enabled = !scanning) {
+                    Icon(Icons.Default.Refresh, stringResource(R.string.rescan))
+                }
+            }
+        }
+        PullToRefreshBox(isRefreshing = scanning, onRefresh = { scope.launch { Library.scan() } }, modifier = Modifier.fillMaxSize()) {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(160.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                if (current != null && !searching) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SectionLabel(stringResource(R.string.continue_listening))
+                            ContinueCard(current, progress.books[current.id], onOpen = openPlayer) {
+                                scope.launch { PlayerConn.play(ctx, current); openPlayer() }
+                            }
+                        }
+                    }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Filter.entries.forEach { f ->
+                            FilterChip(
+                                selected = filter == f, onClick = { filter = f },
+                                label = {
+                                    Text(stringResource(when (f) {
+                                        Filter.ALL -> R.string.filter_all
+                                        Filter.STARTED -> R.string.filter_started
+                                        Filter.NEW -> R.string.filter_new
+                                        Filter.OFFLINE -> R.string.filter_offline
+                                    }))
+                                },
+                                leadingIcon = if (filter == f) { { Icon(Icons.Default.Check, null, Modifier.size(16.dp)) } } else null,
+                                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = MaterialTheme.colorScheme.primaryContainer),
+                            )
+                        }
+                    }
+                }
+                if (shown.isEmpty()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        EmptyLibrary(scanning, error, books.isEmpty())
+                    }
+                }
+                items(shown, key = { it.id }) { b ->
+                    BookTile(b, progress.books[b.id], b.id in offline) { sheet = b }
+                }
+            }
+        }
+    }
+    sheet?.let { b -> BookSheet(b, onDismiss = { sheet = null }, openPlayer = openPlayer) }
+}
+
+@Composable
+private fun EmptyLibrary(scanning: Boolean, error: String?, nothing: Boolean) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        OakLogo(80.dp, canopy = MaterialTheme.colorScheme.outlineVariant, trunk = MaterialTheme.colorScheme.outline)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            when {
+                scanning -> stringResource(R.string.scanning)
+                error != null -> stringResource(R.string.scan_error, error)
+                nothing -> stringResource(R.string.no_books, "/" + Settings.folder)
+                else -> stringResource(R.string.no_match)
+            },
+            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun ContinueCard(b: Book, p: BookProgress?, onOpen: () -> Unit, onPlay: () -> Unit) {
+    val st = statusOf(b, p)
+    val chapterIdx = p?.let { b.chapterAt(it.track, it.posMs) } ?: -1
+    Surface(
+        color = Oak.forest, contentColor = Oak.onDark, shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            BookCover(b, Modifier.size(92.dp))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(b.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (b.chapters.isNotEmpty() && chapterIdx >= 0) {
+                    Text(
+                        stringResource(R.string.chapter_of, chapterIdx + 1, b.chapters.size),
+                        style = MaterialTheme.typography.bodyMedium, color = Oak.mintLight,
+                    )
+                }
+                if (b.durationMs > 0) Text(
+                    stringResource(R.string.remaining, duration(st.remainingMs)),
+                    style = MaterialTheme.typography.bodyMedium, color = Oak.mintLight,
+                )
+                Spacer(Modifier.height(4.dp))
+                LinearProgressIndicator(
+                    progress = { st.fraction }, color = Oak.gold, trackColor = Oak.leaf,
+                    modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+                    drawStopIndicator = {},
+                )
+            }
+            Spacer(Modifier.width(12.dp))
+            Button(
+                onClick = onPlay, shape = RoundedCornerShape(18.dp), contentPadding = PaddingValues(0.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Oak.gold, contentColor = Oak.forest),
+                modifier = Modifier.size(56.dp),
+            ) { Icon(Icons.Default.PlayArrow, stringResource(R.string.play), Modifier.size(30.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun BookTile(b: Book, p: BookProgress?, offline: Boolean, onClick: () -> Unit) {
+    val st = statusOf(b, p)
+    Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        BookCover(b, Modifier.fillMaxWidth().aspectRatio(1f), offline = offline)
+        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
+            Box(Modifier.fillMaxWidth(st.fraction).height(4.dp).background(MaterialTheme.colorScheme.primary))
+        }
+        Text(
+            when {
+                st.finished -> stringResource(R.string.status_finished)
+                st.started -> stringResource(R.string.status_started, (st.fraction * 100).toInt())
+                b.durationMs > 0 -> stringResource(R.string.status_new_dur, duration(b.durationMs))
+                else -> stringResource(R.string.status_new)
+            },
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** Details zu einem Buch: abspielen, herunterladen, als gehört markieren. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookSheet(b: Book, onDismiss: () -> Unit, openPlayer: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val progress by Progress.data.collectAsStateLifecycle()
+    val dl by remember(b.id) { Downloads.state(b.id) }.collectAsState(null)
+    val dlChanged by Downloads.changed.collectAsState()
+    val offline = remember(b, dlChanged, dl) { Downloads.isOffline(b) }
+    val st = statusOf(b, progress.books[b.id])
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BookCover(b, Modifier.size(96.dp), offline = offline)
+                Spacer(Modifier.width(16.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(b.title, style = MaterialTheme.typography.titleLarge)
+                    if (b.author.isNotEmpty()) Text(b.author, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        listOfNotNull(
+                            if (b.durationMs > 0) duration(b.durationMs) else null,
+                            bytes(b.sizeBytes),
+                            if (b.tracks.size > 1) stringResource(R.string.n_files, b.tracks.size) else null,
+                            if (b.chapters.isNotEmpty()) stringResource(R.string.n_chapters, b.chapters.size) else null,
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Button(
+                onClick = { scope.launch { PlayerConn.play(ctx, b); onDismiss(); openPlayer() } },
+                modifier = Modifier.fillMaxWidth().height(56.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Oak.forest, contentColor = Oak.onDark),
+            ) {
+                Icon(Icons.Default.PlayArrow, null)
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(if (st.started && !st.finished) R.string.resume else R.string.play))
+            }
+            when {
+                dl?.running == true -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(stringResource(R.string.downloading_pct, (dl!!.progress * 100).toInt()), style = MaterialTheme.typography.bodyMedium)
+                    LinearProgressIndicator(progress = { dl!!.progress }, modifier = Modifier.fillMaxWidth())
+                    TextButton(onClick = { Downloads.cancel(b.id) }) { Text(stringResource(R.string.cancel_download)) }
+                }
+                offline -> OutlinedButton(onClick = { Downloads.delete(b.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.delete_download, bytes(b.sizeBytes)))
+                }
+                else -> OutlinedButton(onClick = { Downloads.start(b.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Download, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.download, bytes(b.sizeBytes)))
+                }
+            }
+            dl?.error?.let { Text(stringResource(R.string.download_failed, it), color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = { Progress.markFinished(b.id, !st.finished); scope.launch { Progress.sync() } }) {
+                Text(stringResource(if (st.finished) R.string.mark_unfinished else R.string.mark_finished))
+            }
+        }
+    }
+}
