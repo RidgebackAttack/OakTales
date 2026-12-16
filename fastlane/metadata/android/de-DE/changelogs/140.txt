@@ -1,0 +1,4 @@
+• Auto-Display: wieder der große Player im Querformat statt der Tablet-Teilung
+• Cover-Farben im Player gedeckter
+• Bei sehr vielen Kapiteln keine Kapitel-Striche mehr
+• Nachtansicht: Weiterhören-Karte und Mini-Player in Blau

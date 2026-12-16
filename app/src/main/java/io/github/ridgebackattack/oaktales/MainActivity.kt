@@ -3,6 +3,7 @@ package io.github.ridgebackattack.oaktales
 import android.Manifest
 import android.os.Build
 import android.app.SearchManager
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
@@ -135,8 +136,9 @@ private fun Main(onLogout: () -> Unit) {
     var seriesAuthor by rememberSaveable { mutableStateOf("") }
     val st by PlayerConn.state.collectAsStateLifecycle()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        // Tablet quer: Bibliothek und Player nebeneinander, sobald etwas geladen ist
-        val panel = maxWidth >= 840.dp && maxHeight >= 560.dp && st.bookId != null
+        // Tablet quer: Bibliothek und Player nebeneinander, sobald etwas geladen ist.
+        // Nicht auf sehr breiten, flachen Bildschirmen (Auto-Display): dort hat der Player im Querformat Vorrang.
+        val panel = maxWidth >= 840.dp && maxHeight >= 600.dp && maxWidth < maxHeight * 2f && st.bookId != null
         val openPlayer = { if (!panel) overlay = Overlay.PLAYER }
         BackHandler(enabled = overlay != Overlay.NONE || tab != Tab.LIBRARY) {
             overlay = when (overlay) {
@@ -285,7 +287,7 @@ private fun MiniPlayer(onOpen: () -> Unit) {
     Surface(onClick = onOpen, color = playerBase().first, contentColor = Oak.onDark) {
         Column {
             LinearProgressIndicator(
-                progress = { frac }, color = Oak.gold, trackColor = Oak.leaf,
+                progress = { frac }, color = Oak.gold, trackColor = Color.White.copy(alpha = 0.2f),
                 modifier = Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {},
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -295,7 +297,7 @@ private fun MiniPlayer(onOpen: () -> Unit) {
                     Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         sectionOf(book, st.track, st.posMs, st.durMs).title, style = MaterialTheme.typography.bodySmall,
-                        color = Oak.mintLight, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = subOnDark(), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 IconButton(onClick = { PlayerConn.toggle() }) {

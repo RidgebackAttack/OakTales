@@ -129,6 +129,10 @@ private val dark = darkColorScheme(
 /** true, solange die Nachtansicht aktiv ist. */
 val LocalNight = staticCompositionLocalOf { false }
 
+/** Zweitfarbe für Text auf den dunklen Player-Flächen. */
+@Composable
+fun subOnDark(): Color = if (LocalNight.current) Night.sub else Oak.mintLight
+
 /** Grundfarbe für Player und Mini-Player (ohne Cover-Farben). */
 @Composable
 fun playerBase(): Pair<Color, Color> = if (LocalNight.current) Night.selected to Night.bg else Oak.forest to Oak.forest

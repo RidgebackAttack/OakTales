@@ -418,7 +418,7 @@ private fun ContinueCard(b: Book, p: BookProgress?, onOpen: () -> Unit, onPlay: 
     val st = statusOf(b, p)
     val chapterIdx = p?.let { b.chapterAt(it.track, it.posMs) } ?: -1
     Surface(
-        color = Oak.forest, contentColor = Oak.onDark, shape = RoundedCornerShape(24.dp),
+        color = playerBase().first, contentColor = Oak.onDark, shape = RoundedCornerShape(24.dp),
         modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen),
     ) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -429,16 +429,16 @@ private fun ContinueCard(b: Book, p: BookProgress?, onOpen: () -> Unit, onPlay: 
                 if (b.chapters.isNotEmpty() && chapterIdx >= 0) {
                     Text(
                         stringResource(R.string.chapter_of, chapterIdx + 1, b.chapters.size),
-                        style = MaterialTheme.typography.bodyMedium, color = Oak.mintLight,
+                        style = MaterialTheme.typography.bodyMedium, color = subOnDark(),
                     )
                 }
                 if (b.durationMs > 0) Text(
                     stringResource(R.string.remaining, duration(st.remainingMs)),
-                    style = MaterialTheme.typography.bodyMedium, color = Oak.mintLight,
+                    style = MaterialTheme.typography.bodyMedium, color = subOnDark(),
                 )
                 Spacer(Modifier.height(4.dp))
                 LinearProgressIndicator(
-                    progress = { st.fraction }, color = Oak.gold, trackColor = Oak.leaf,
+                    progress = { st.fraction }, color = Oak.gold, trackColor = Color.White.copy(alpha = 0.2f),
                     modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
                     drawStopIndicator = {},
                 )

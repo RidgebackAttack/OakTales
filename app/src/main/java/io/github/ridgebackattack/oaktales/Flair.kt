@@ -125,9 +125,10 @@ fun rememberCoverTones(book: Book): Pair<Color, Color>? {
 private fun tones(rgb: Int): Pair<Color, Color> {
     val hsl = FloatArray(3)
     ColorUtils.colorToHSL(rgb, hsl)
-    hsl[1] = hsl[1].coerceAtMost(0.45f)
-    val top = hsl.copyOf().also { it[2] = it[2].coerceIn(0.16f, 0.27f) }
-    val bottom = hsl.copyOf().also { it[2] = top[2] * 0.42f }
+    // Gedeckt halten: kräftige Cover (Rot, Gelb) sollen nicht grell wirken
+    hsl[1] = hsl[1].coerceAtMost(0.30f)
+    val top = hsl.copyOf().also { it[2] = it[2].coerceIn(0.14f, 0.22f) }
+    val bottom = hsl.copyOf().also { it[2] = top[2] * 0.45f; it[1] = it[1] * 0.8f }
     return Color(ColorUtils.HSLToColor(top)) to Color(ColorUtils.HSLToColor(bottom))
 }
 
@@ -149,7 +150,8 @@ fun BookBar(book: Book, track: Int, posMs: Long, modifier: Modifier = Modifier) 
         drawRoundRect(Color.White.copy(alpha = 0.18f), Offset(0f, y), Size(size.width, h), CornerRadius(h / 2))
         drawRoundRect(Oak.gold, Offset(0f, y), Size(size.width * frac, h), CornerRadius(h / 2))
         val w = 2.dp.toPx()
-        ticks.forEach { t ->
+        // Bei sehr vielen Kapiteln keine Striche – sie würden zu einem Balken verschmelzen
+        if (size.width / (ticks.size + 1) >= 7.dp.toPx()) ticks.forEach { t ->
             drawRoundRect(
                 if (t < frac) Oak.forest else Color.White.copy(alpha = 0.45f),
                 Offset(size.width * t - w / 2, 0f), Size(w, size.height), CornerRadius(w / 2),

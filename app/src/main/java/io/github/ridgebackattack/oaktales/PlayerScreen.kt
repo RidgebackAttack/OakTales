@@ -206,7 +206,7 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
             Text(
                 listOf(book.title, book.author).filter { it.isNotEmpty() }.distinct().joinToString(" · "),
                 style = if (big) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodyMedium,
-                color = Oak.mintLight, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                color = subOnDark(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -226,13 +226,13 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
             )
             val style = if (wide) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
             Row(Modifier.fillMaxWidth()) {
-                Text(clock(shownPos), style = style, color = Oak.mintLight)
+                Text(clock(shownPos), style = style, color = subOnDark())
                 Spacer(Modifier.weight(1f))
                 if (wide && bookLeftText.isNotEmpty()) {
                     Text(bookLeftText, style = style, color = Oak.outline)
                     Spacer(Modifier.weight(1f))
                 }
-                Text(stringResource(R.string.left_in_section, clock(secLen - shownPos)), style = style, color = Oak.mintLight)
+                Text(stringResource(R.string.left_in_section, clock(secLen - shownPos)), style = style, color = subOnDark())
             }
             if (!wide && book.durationMs > 0) {
                 // Ganzes Buch: Leiste mit Kapitel-Strichen
