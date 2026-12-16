@@ -218,4 +218,5 @@
     <string name="theme_day">Dag</string>
     <string name="theme_night">Nat</string>
     <string name="theme_hint">Automatisk følger enheden: lyst om dagen, natvisning om aftenen.</string>
+    <string name="recently_heard">Senest hørt</string>
 </resources>

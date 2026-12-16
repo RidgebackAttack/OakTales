@@ -219,4 +219,5 @@
     <string name="theme_day">Day</string>
     <string name="theme_night">Night</string>
     <string name="theme_hint">Automatic follows the device: light by day, the night view in the evening.</string>
+    <string name="recently_heard">Recently played</string>
 </resources>

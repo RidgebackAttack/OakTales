@@ -218,4 +218,5 @@
     <string name="theme_day">Tag</string>
     <string name="theme_night">Nacht</string>
     <string name="theme_hint">Automatisch folgt dem Gerät: tagsüber hell, abends die Nachtansicht.</string>
+    <string name="recently_heard">Zuletzt gehört</string>
 </resources>

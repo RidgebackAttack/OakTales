@@ -14,8 +14,8 @@ android {
         targetSdk = 37
         // Für jedes Release um 10 erhöhen und eine Änderungsnotiz unter
         // fastlane/metadata/android/de-DE/changelogs/<versionCode>.txt anlegen.
-        versionCode = 170
-        versionName = "0.6.5"
+        versionCode = 180
+        versionName = "0.6.6"
     }
 
     // Nur 64-Bit-Handys (kleinere APK); die App hat keinen eigenen nativen Code

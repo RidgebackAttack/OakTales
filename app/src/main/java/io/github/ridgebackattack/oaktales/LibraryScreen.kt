@@ -24,6 +24,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.filled.ViewWeek
 import androidx.compose.material.icons.filled.GridView
@@ -120,6 +124,13 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
             .sortedByDescending { it.value.updatedAt }
             .firstNotNullOfOrNull { e -> Library.book(e.key) }
     }
+    // Zuletzt gehört: die letzten Bücher (auch beendete), ohne das aus „Weiterhören“
+    val recent = remember(books, progress.books, current) {
+        progress.books.entries.filter { it.value.updatedAt > 0 && it.key != current?.id }
+            .sortedByDescending { it.value.updatedAt }
+            .mapNotNull { Library.book(it.key) }
+            .take(12)
+    }
 
     Column(Modifier.fillMaxSize()) {
         // Kopfzeile
@@ -162,6 +173,16 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
                                 scope.launch { PlayerConn.load(ctx, current); openPlayer() }
                             }) {
                                 scope.launch { PlayerConn.play(ctx, current); openPlayer() }
+                            }
+                        }
+                    }
+                }
+                if (recent.isNotEmpty() && !searching) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            SectionLabel(stringResource(R.string.recently_heard))
+                            LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                items(recent, key = { it.id }) { b -> RecentTile(b, progress.books[b.id]) { sheet = b } }
                             }
                         }
                     }
@@ -244,6 +265,25 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
     }
     sheet?.let { b -> BookSheet(b, onDismiss = { sheet = null }, openPlayer = openPlayer) }
     if (sortSheet) SortSheet(sort, onDismiss = { sortSheet = false }) { Sorting.set(ctx, it) }
+}
+
+/** Kleine Kachel für „Zuletzt gehört“: Cover mit Fortschritt (bzw. Häkchen) und Titel. */
+@Composable
+private fun RecentTile(b: Book, p: BookProgress?, onClick: () -> Unit) {
+    val st = statusOf(b, p)
+    Column(Modifier.width(64.dp).clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Box(Modifier.size(64.dp).clip(RoundedCornerShape(10.dp))) {
+            BookCover(b, Modifier.fillMaxSize())
+            if (st.finished) Box(
+                Modifier.align(Alignment.BottomEnd).padding(end = 4.dp, bottom = 7.dp).size(16.dp).background(Oak.gold, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Default.Check, null, Modifier.size(11.dp), tint = Oak.forest) }
+            if (st.started || st.finished) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(3.dp).background(Color(0x730F1A14))) {
+                Box(Modifier.fillMaxWidth(if (st.finished) 1f else st.fraction).fillMaxHeight().background(Oak.gold))
+            }
+        }
+        Text(b.title, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 /** Einlesen läuft: wie weit, und welches Buch gerade dran ist. */
