@@ -13,6 +13,8 @@ data class SortOptions(
     val groupByAuthor: Boolean = true,
     /** true: „Nachname, Vorname“ (Fontane, Theodor) – false: „Vorname Nachname“ (Theodor Fontane) */
     val lastNameFirst: Boolean = true,
+    /** Regal-Ansicht (Buchrücken) statt Kacheln. */
+    val shelf: Boolean = false,
 )
 
 object Sorting {
@@ -26,6 +28,7 @@ object Sorting {
             descending = sp.getBoolean("sortDesc", false),
             groupByAuthor = sp.getBoolean("sortGroup2", true),
             lastNameFirst = sp.getBoolean("sortLastFirst", true),
+            shelf = sp.getBoolean("viewShelf", false),
         )
     }
 
@@ -36,6 +39,7 @@ object Sorting {
             putBoolean("sortDesc", o.descending)
             putBoolean("sortGroup2", o.groupByAuthor)
             putBoolean("sortLastFirst", o.lastNameFirst)
+            putBoolean("viewShelf", o.shelf)
         }
     }
 }

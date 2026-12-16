@@ -205,7 +205,7 @@ fun OakLogo(size: Dp, modifier: Modifier = Modifier, canopy: Color = Oak.canopy,
     }
 }
 
-private val tileColors = listOf(
+internal val tileColors = listOf(
     Triple(Oak.canopy, Oak.gold, Oak.mintLight),
     Triple(Oak.wood, Oak.forest, Color(0xFF3B2A18)),
     Triple(Oak.mintLight, Oak.forest, Oak.sage),

@@ -316,6 +316,7 @@ class PlaybackService : MediaLibraryService() {
             if (state == Player.STATE_ENDED) {
                 Progress.setPosition(bookId, index, exo.currentPosition, finished = true)
                 App.scope.launch { Progress.sync() }
+                Celebrate.bookFinished()
                 NextUp.ended(this@PlaybackService, bookId)
             }
         }

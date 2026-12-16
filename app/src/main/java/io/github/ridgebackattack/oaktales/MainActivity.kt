@@ -3,6 +3,14 @@ package io.github.ridgebackattack.oaktales
 import android.Manifest
 import android.os.Build
 import android.app.SearchManager
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.AnimatedContent
 import android.content.Intent
 import android.os.Bundle
 import android.provider.MediaStore
@@ -119,6 +127,7 @@ private fun Root() {
     EndSheet()
 }
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun Main(onLogout: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.LIBRARY) }
@@ -136,12 +145,19 @@ private fun Main(onLogout: () -> Unit) {
                 else -> Overlay.NONE
             }
         }
-        when {
-            overlay == Overlay.PLAYER && !panel ->
+        // Was gerade zu sehen ist; Wechsel werden überblendet, das Cover „fliegt“ zwischen Mini-Player und Player
+        val shown = if (overlay == Overlay.PLAYER && panel) Overlay.NONE else overlay
+        SharedTransitionLayout(Modifier.fillMaxSize()) {
+            AnimatedContent(
+                shown, modifier = Modifier.fillMaxSize(), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(200)) }, label = "screen",
+            ) { target ->
+                CompositionLocalProvider(LocalSharedScope provides this@SharedTransitionLayout, LocalAnimScope provides this) {
+        when (target) {
+            Overlay.PLAYER ->
                 PlayerScreen(onClose = { overlay = Overlay.NONE }, openChapters = { overlay = Overlay.CHAPTERS })
-            overlay == Overlay.CHAPTERS -> ChaptersScreen(onBack = { overlay = if (panel) Overlay.NONE else Overlay.PLAYER })
-            overlay == Overlay.SERIES -> SeriesScreen(seriesAuthor, onBack = { overlay = Overlay.NONE }, openPlayer = openPlayer)
-            overlay == Overlay.FOLDER -> FolderPickerScreen(Settings.folder, onBack = { overlay = Overlay.NONE }, onPick = {
+            Overlay.CHAPTERS -> ChaptersScreen(onBack = { overlay = if (panel) Overlay.NONE else Overlay.PLAYER })
+            Overlay.SERIES -> SeriesScreen(seriesAuthor, onBack = { overlay = Overlay.NONE }, openPlayer = openPlayer)
+            Overlay.FOLDER -> FolderPickerScreen(Settings.folder, onBack = { overlay = Overlay.NONE }, onPick = {
                 if (it.trim('/') !in Settings.folders) {
                     Settings.addFolder(it)
                     // Bücher aus einem hinzugefügten Ordner sind nicht „neu“, nur bisher nicht eingelesen
@@ -149,7 +165,7 @@ private fun Main(onLogout: () -> Unit) {
                 }
                 overlay = Overlay.NONE
             })
-            else -> Row(Modifier.fillMaxSize()) {
+            Overlay.NONE -> Row(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxHeight()) {
                     Tabs(tab, { tab = it }, miniPlayer = !panel, openPlayer = openPlayer,
                         openSeries = { seriesAuthor = it; overlay = Overlay.SERIES },
@@ -160,6 +176,11 @@ private fun Main(onLogout: () -> Unit) {
                 }
             }
         }
+                }
+            }
+        }
+        // Buch zu Ende: Eichenblätter rieseln über alles
+        LeafFall()
     }
 }
 
@@ -268,7 +289,7 @@ private fun MiniPlayer(onOpen: () -> Unit) {
                 modifier = Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {},
             )
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BookCover(book, Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
+                BookCover(book, sharedCover(book.id).size(44.dp).clip(RoundedCornerShape(10.dp)))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

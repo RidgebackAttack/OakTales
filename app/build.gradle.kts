@@ -14,8 +14,8 @@ android {
         targetSdk = 37
         // Für jedes Release um 10 erhöhen und eine Änderungsnotiz unter
         // fastlane/metadata/android/de-DE/changelogs/<versionCode>.txt anlegen.
-        versionCode = 110
-        versionName = "0.5.0"
+        versionCode = 120
+        versionName = "0.6.0"
     }
 
     // Nur 64-Bit-Handys (kleinere APK); die App hat keinen eigenen nativen Code
@@ -96,6 +96,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation("androidx.palette:palette-ktx:1.0.0")
 
     testImplementation("junit:junit:4.13.2")
 }

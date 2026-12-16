@@ -203,4 +203,13 @@
     </plurals>
     <string name="authors">Forfattere</string>
     <string name="all_books">Alle bøger</string>
+    <string name="badge_heard">HØRT</string>
+    <string name="n_of_m">%1$d af %2$d</string>
+    <string name="view">Visning</string>
+    <string name="view_and_sort">Visning og sortering</string>
+    <string name="view_grid">Gitter</string>
+    <string name="view_shelf">Reol</string>
+    <string name="view_shelf_hint">Reolen viser bøgerne som bogrygge – én hylde pr. forfatter.</string>
+    <string name="sort_by_label">Sortér efter</string>
+    <string name="part_of">Del %1$d af %2$d</string>
 </resources>

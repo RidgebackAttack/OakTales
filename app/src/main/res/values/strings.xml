@@ -204,4 +204,13 @@
     </plurals>
     <string name="authors">Authors</string>
     <string name="all_books">All books</string>
+    <string name="badge_heard">DONE</string>
+    <string name="n_of_m">%1$d of %2$d</string>
+    <string name="view">View</string>
+    <string name="view_and_sort">View and sorting</string>
+    <string name="view_grid">Grid</string>
+    <string name="view_shelf">Shelf</string>
+    <string name="view_shelf_hint">The shelf shows books as spines – one shelf per author.</string>
+    <string name="sort_by_label">Sort by</string>
+    <string name="part_of">Part %1$d of %2$d</string>
 </resources>

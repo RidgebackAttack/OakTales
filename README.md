@@ -17,6 +17,8 @@ Hörbuch-Player für Android, der Hörbücher direkt aus der eigenen Nextcloud (
 - Teilen → „In OakTales ablegen“: Hörbücher aus anderen Apps direkt in den Hörbuch-Ordner hochladen
 - Beim Fortsetzen springt die Wiedergabe je nach Pausenlänge ein Stück zurück
 - Tablet quer: Bibliothek und Player nebeneinander
+- Regal-Ansicht (Buchrücken nach Autor), Player in den Farben des Covers, Kapitel-Striche auf der Gesamt-Buch-Leiste
+- Auto und Android Auto: Bücher direkt am Display bzw. per Sprache auswählen; nach einem Neustart über die Medien-Steuerung weiterhören
 - Deutsch, Englisch, Dänisch
 
 ## Kapitel für große Einzeldateien

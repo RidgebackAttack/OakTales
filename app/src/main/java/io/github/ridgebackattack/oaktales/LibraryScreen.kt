@@ -24,6 +24,9 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material.icons.filled.ViewWeek
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
@@ -83,7 +86,10 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
     val books by Library.books.collectAsStateLifecycle()
     val scanning by Library.scanning.collectAsStateLifecycle()
     val error by Library.error.collectAsStateLifecycle()
+    val scanProgress by Library.progress.collectAsStateLifecycle()
     val progress by Progress.data.collectAsStateLifecycle()
+    val player by PlayerConn.state.collectAsStateLifecycle()
+    val playingId = if (player.playing) player.bookId else null
     val dlChanged by Downloads.changed.collectAsState()
     var filter by rememberSaveable { mutableStateOf(Filter.ALL) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -129,6 +135,7 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
                 Spacer(Modifier.width(10.dp))
                 Text("OakTales", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 IconButton(onClick = { searching = true }) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
+                ViewToggle(sort.shelf) { Sorting.set(ctx, sort.copy(shelf = it)) }
                 IconButton(onClick = { sortSheet = true }) {
                     Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort))
                 }
@@ -143,6 +150,9 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
                 modifier = Modifier.fillMaxSize(),
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) { UpdateBanner() }
+                scanProgress?.takeIf { it.total >= 3 }?.let { p ->
+                    item(span = { GridItemSpan(maxLineSpan) }) { ScanBanner(p) }
+                }
                 if (current != null && !searching) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -193,7 +203,23 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
                         EmptyLibrary(scanning, error, books.isEmpty())
                     }
                 }
-                rows.forEachIndexed { i, it ->
+                if (sort.shelf) {
+                    // Regal: je Gruppe (Autor) ein Brett mit Buchrücken
+                    var i = 0
+                    while (i < rows.size) {
+                        val header = rows[i] as? LibItem.Header
+                        if (header != null) i++
+                        val group = mutableListOf<Book>()
+                        while (i < rows.size && rows[i] is LibItem.Item) { group += (rows[i] as LibItem.Item).book; i++ }
+                        val key = header?.title ?: "all"
+                        if (header != null) item(key = "sh-h-$key", span = { GridItemSpan(maxLineSpan) }) {
+                            SectionLabel(header.title.ifEmpty { stringResource(R.string.no_author) }, Modifier.padding(top = 8.dp))
+                        }
+                        if (group.isNotEmpty()) item(key = "sh-$key", span = { GridItemSpan(maxLineSpan) }) {
+                            Shelf(group, player.bookId, progress.books) { sheet = it }
+                        }
+                    }
+                } else rows.forEachIndexed { i, it ->
                     when (it) {
                         is LibItem.Header -> item(key = "h$i", span = { GridItemSpan(maxLineSpan) }) {
                             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -206,7 +232,7 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
                             }
                         }
                         is LibItem.Item -> item(key = it.book.id) {
-                            BookTile(it.book, progress.books[it.book.id], it.book.id in offline, sort.lastNameFirst) { sheet = it.book }
+                            BookTile(it.book, progress.books[it.book.id], it.book.id in offline, sort.lastNameFirst, it.book.id == playingId) { sheet = it.book }
                         }
                     }
                 }
@@ -215,6 +241,50 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
     }
     sheet?.let { b -> BookSheet(b, onDismiss = { sheet = null }, openPlayer = openPlayer) }
     if (sortSheet) SortSheet(sort, onDismiss = { sortSheet = false }) { Sorting.set(ctx, it) }
+}
+
+/** Einlesen läuft: wie weit, und welches Buch gerade dran ist. */
+@Composable
+private fun ScanBanner(p: Library.ScanProgress) {
+    Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row {
+                Text(stringResource(R.string.scanning), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                Text(
+                    stringResource(R.string.n_of_m, p.done, p.total), style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            LinearProgressIndicator(
+                progress = { p.done.toFloat() / p.total }, color = Oak.gold, trackColor = MaterialTheme.colorScheme.outlineVariant,
+                drawStopIndicator = {}, modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)),
+            )
+            if (p.current.isNotEmpty()) Text(
+                p.current, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** Umschalter Raster / Regal in der Kopfzeile. */
+@Composable
+private fun ViewToggle(shelf: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(3.dp)) {
+        listOf(false to Icons.Default.GridView, true to Icons.Default.ViewWeek).forEach { (value, icon) ->
+            Box(
+                Modifier.size(40.dp, 36.dp).clip(RoundedCornerShape(9.dp))
+                    .background(if (shelf == value) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .clickable { onChange(value) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    icon, stringResource(if (value) R.string.view_shelf else R.string.view_grid), Modifier.size(20.dp),
+                    tint = if (shelf == value) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
 }
 
 /** Hinweis auf eine neue Version mit Knopf zum Aktualisieren (nur sichtbar, wenn es eine gibt). */
@@ -265,7 +335,19 @@ fun sortLabel(by: SortBy) = when (by) {
 private fun SortSheet(o: SortOptions, onDismiss: () -> Unit, onChange: (SortOptions) -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 28.dp)) {
-            Text(stringResource(R.string.sort), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
+            Text(stringResource(R.string.view_and_sort), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(bottom = 8.dp))
+            SectionLabel(stringResource(R.string.view))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                SegmentedButton(selected = !o.shelf, onClick = { onChange(o.copy(shelf = false)) },
+                    shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.view_grid)) }
+                SegmentedButton(selected = o.shelf, onClick = { onChange(o.copy(shelf = true)) },
+                    shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.view_shelf)) }
+            }
+            Text(
+                stringResource(R.string.view_shelf_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp, bottom = 12.dp),
+            )
+            SectionLabel(stringResource(R.string.sort_by_label))
             SortBy.entries.forEach { by ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { onChange(o.copy(by = by)) },
@@ -372,15 +454,15 @@ private fun ContinueCard(b: Book, p: BookProgress?, onOpen: () -> Unit, onPlay: 
 }
 
 @Composable
-private fun BookTile(b: Book, p: BookProgress?, offline: Boolean, lastFirst: Boolean, onClick: () -> Unit) {
+private fun BookTile(b: Book, p: BookProgress?, offline: Boolean, lastFirst: Boolean, playing: Boolean, onClick: () -> Unit) {
     val st = statusOf(b, p)
     Column(Modifier.clickable(onClick = onClick), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box {
-            BookCover(b, Modifier.fillMaxWidth().aspectRatio(1f), offline = offline)
+        Box(Modifier.clip(RoundedCornerShape(18.dp))) {
+            BookCover(b, Modifier.fillMaxWidth().aspectRatio(1f), offline = offline && !playing)
             if (Library.isNew(b, p)) NewBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
-        }
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
-            Box(Modifier.fillMaxWidth(st.fraction).height(4.dp).background(MaterialTheme.colorScheme.tertiary))
+            if (playing) EqualizerBadge(Modifier.align(Alignment.TopEnd).padding(10.dp))
+            if (st.finished) HeardSeal(46.dp, Modifier.align(Alignment.BottomEnd).padding(end = 8.dp, bottom = 12.dp))
+            if (st.started || st.finished) CoverProgress(if (st.finished) 1f else st.fraction, Modifier.align(Alignment.BottomCenter))
         }
         Column {
             Text(b.title, style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 19.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)

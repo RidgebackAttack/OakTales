@@ -139,6 +139,12 @@ object Library {
     /** Schneller Zugriff nach ID (Wiedergabe, Downloads, Player fragen oft nach einem Buch). */
     @Volatile private var index: Map<String, Book> = emptyMap()
 
+    /** Fortschritt beim Einlesen: [done] von [total] Büchern, zuletzt gelesen [current]. */
+    data class ScanProgress(val done: Int, val total: Int, val current: String)
+
+    private val _progress = MutableStateFlow<ScanProgress?>(null)
+    val progress: StateFlow<ScanProgress?> = _progress
+
     private fun publish(list: List<Book>) {
         index = list.associateBy { it.id }
         _books.value = list
@@ -240,19 +246,27 @@ object Library {
             // Beim allerersten Einlesen (oder ohne Markierung, z. B. nach „Ordner hinzufügen“) ist nichts „neu“
             val stamp = if (markNew && old.isNotEmpty()) now else 0L
             val gate = Semaphore(4)
+            fun known(draft: Book): Boolean {
+                val prev = old[draft.id] ?: return false
+                return prev.scanVersion == SCAN_VERSION && sameFiles(prev, draft) && prev.chapterSrc == draft.chapterSrc &&
+                    !(prev.coverFile.isEmpty() && draft.coverFile.startsWith("remote:"))
+            }
+            // Fortschritt nur über die Bücher, die wirklich gelesen werden müssen
+            val toRead = found.count { !known(it) }
+            val done = java.util.concurrent.atomic.AtomicInteger()
+            if (toRead > 0) _progress.value = ScanProgress(0, toRead, "")
             val result = coroutineScope {
                 found.map { draft ->
                     async {
                         gate.withPermit {
                             val prev = old[draft.id]
-                            val known = prev != null && prev.scanVersion == SCAN_VERSION && sameFiles(prev, draft) &&
-                                prev.chapterSrc == draft.chapterSrc &&
-                                !(prev.coverFile.isEmpty() && draft.coverFile.startsWith("remote:"))
-                            val b = if (known) prev!!
+                            val b = if (known(draft)) prev!!
                             else runCatching { enrich(dav, draft) }.getOrElse {
                                 Log.w("OakTales", "Konnte ${draft.id} nicht lesen", it)
                                 draft
-                            }.copy(addedAt = prev?.addedAt ?: stamp, coverTried = prev?.coverTried ?: 0)
+                            }.copy(addedAt = prev?.addedAt ?: stamp, coverTried = prev?.coverTried ?: 0).also {
+                                _progress.value = ScanProgress(done.incrementAndGet(), toRead, listOf(it.author, it.title).filter { s -> s.isNotEmpty() }.joinToString(" – "))
+                            }
                             onlineCover(dav, b)
                         }
                     }
@@ -271,6 +285,7 @@ object Library {
             _error.value = e.message ?: e.javaClass.simpleName
             emptyList()
         } finally {
+            _progress.value = null
             _scanning.value = false
         }
     }

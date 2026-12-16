@@ -1,5 +1,15 @@
 package io.github.ridgebackattack.oaktales
 
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.animateColorAsState
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -148,6 +158,22 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
     val offline = remember(book, dlChanged, dl) { Downloads.isOffline(book) }
     var showSpeed by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
+    val prog by Progress.data.collectAsStateLifecycle()
+    val finished = prog.books[book.id]?.finished == true
+    // Hintergrund in den Farben des Covers; bei laufendem Schlaftimer Nachthimmel, alles etwas gedämpft
+    val sleeping = st.sleepAt > 0
+    val tones = rememberCoverTones(book)
+    val top by animateColorAsState(if (sleeping) NightSky else tones?.first ?: Oak.forest, tween(700), label = "top")
+    val bottom by animateColorAsState(if (sleeping) NightSky else tones?.second ?: Oak.forest, tween(700), label = "bottom")
+    val dim by animateFloatAsState(if (sleeping) 0.6f else 1f, tween(700), label = "dim")
+    val coverFile = remember(book.coverFile) { Library.coverOf(book) }
+    val cover: @Composable (Modifier) -> Unit = { m ->
+        Box(m) {
+            BookCover(book, sharedCover(book.id).fillMaxSize(), large = true)
+            if (sleeping) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)).background(Color.Black.copy(alpha = 0.45f)))
+            if (finished) HeardSeal(92.dp, Modifier.align(Alignment.TopEnd).padding(14.dp), stamp = true)
+        }
+    }
     var bookmarkAt by remember { mutableStateOf<Pair<Int, Long>?>(null) }
 
     val sec = sectionOf(book, st.track, st.posMs, st.durMs)
@@ -195,7 +221,7 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
                     PlayerConn.seekTo(sec.track, sec.startMs + (dragValue * secLen).toLong())
                     dragging = false
                 },
-                colors = SliderDefaults.colors(thumbColor = Oak.gold, activeTrackColor = Oak.gold, inactiveTrackColor = Oak.leaf),
+                colors = SliderDefaults.colors(thumbColor = Oak.gold, activeTrackColor = Oak.gold, inactiveTrackColor = Color.White.copy(alpha = 0.18f)),
                 modifier = Modifier.fillMaxWidth(),
             )
             val style = if (wide) MaterialTheme.typography.labelLarge else MaterialTheme.typography.labelMedium
@@ -208,10 +234,18 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
                 }
                 Text(stringResource(R.string.left_in_section, clock(secLen - shownPos)), style = style, color = Oak.mintLight)
             }
-            if (!wide && bookLeftText.isNotEmpty()) Text(
-                bookLeftText, style = MaterialTheme.typography.labelSmall, color = Oak.outline,
-                modifier = Modifier.padding(top = 2.dp).align(Alignment.CenterHorizontally),
-            )
+            if (!wide && book.durationMs > 0) {
+                // Ganzes Buch: Leiste mit Kapitel-Strichen
+                BookBar(book, st.track, st.posMs, Modifier.padding(top = 10.dp))
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    if (sec.count > 1) Text(
+                        stringResource(if (book.chapters.isNotEmpty()) R.string.chapter_of else R.string.part_of, sec.index + 1, sec.count),
+                        style = MaterialTheme.typography.labelSmall, color = Oak.outline,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(bookLeftText, style = MaterialTheme.typography.labelSmall, color = Oak.outline)
+                }
+            }
         }
     }
     val controls: @Composable (Float) -> Unit = { k ->
@@ -252,12 +286,29 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Oak.forest).statusBarsPadding().navigationBarsPadding()) {
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, lerp(top, bottom, 0.45f), bottom)))
+            .statusBarsPadding().navigationBarsPadding()
+    ) {
+        val wideLayout = maxWidth > maxHeight * 1.3f
+        // Querformat: das Cover verschwommen als ganzer Hintergrund (Unschärfe gibt es erst ab Android 12)
+        if (wideLayout && !sleeping && coverFile != null && Build.VERSION.SDK_INT >= 31) {
+            AsyncImage(
+                model = coverFile, contentDescription = null, contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.15f; scaleY = 1.15f }.blur(46.dp),
+            )
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.horizontalGradient(listOf(Color(0x400A0E16), Color(0xA00A0E16), Color(0xB80A0E16)))
+                )
+            )
+        }
+        if (sleeping) SleepSky(Modifier.fillMaxSize())
         // Querformat (z. B. Auto-Display): Cover links über die ganze Höhe, Steuerung rechts
-        if (maxWidth > maxHeight * 1.3f) {
+        if (wideLayout) {
             Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
                 Box(Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true)) {
-                    BookCover(book, Modifier.fillMaxSize(), large = true)
+                    cover(Modifier.fillMaxSize())
                     if (onClose != null) IconButton(
                         onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(10.dp).size(52.dp),
                         colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0x990F1F18), contentColor = Oak.onDark),
@@ -270,12 +321,12 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
                                 stringResource(R.string.now_playing).uppercase(),
                                 style = MaterialTheme.typography.labelLarge, color = Oak.outline,
                             )
-                            titles(true)
+                            Box(Modifier.graphicsLayer { alpha = dim }) { titles(true) }
                         }
                         downloadButton()
                     }
-                    slider(true)
-                    controls(1.25f)
+                    Box(Modifier.graphicsLayer { alpha = dim }) { slider(true) }
+                    Box(Modifier.graphicsLayer { alpha = dim }) { controls(1.25f) }
                     actions(true)
                 }
             }
@@ -292,13 +343,13 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
                     downloadButton()
                 }
                 Spacer(Modifier.height(8.dp))
-                BookCover(book, Modifier.weight(1f, fill = false).widthIn(max = 420.dp).aspectRatio(1f), large = true)
+                cover(Modifier.weight(1f, fill = false).widthIn(max = 420.dp).aspectRatio(1f))
                 Spacer(Modifier.height(24.dp))
-                titles(false)
+                Box(Modifier.graphicsLayer { alpha = dim }) { titles(false) }
                 Spacer(Modifier.height(12.dp))
-                slider(false)
+                Box(Modifier.graphicsLayer { alpha = dim }) { slider(false) }
                 Spacer(Modifier.height(16.dp))
-                controls(1f)
+                Box(Modifier.graphicsLayer { alpha = dim }) { controls(1f) }
                 Spacer(Modifier.height(24.dp))
                 Box(Modifier.padding(bottom = 16.dp)) { actions(false) }
             }
@@ -335,7 +386,7 @@ private fun jumpSection(b: Book, sec: Section, dir: Int, pos: Long) {
 private fun RoundButton(icon: ImageVector, label: String, k: Float = 1f, onClick: () -> Unit) {
     IconButton(
         onClick = onClick, modifier = Modifier.size(60.dp * k),
-        colors = IconButtonDefaults.iconButtonColors(containerColor = Oak.canopy, contentColor = Oak.onDark),
+        colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White.copy(alpha = 0.13f), contentColor = Oak.onDark),
     ) { Icon(icon, label, Modifier.size(30.dp * k)) }
 }
 
@@ -346,7 +397,7 @@ private fun ActionTile(
 ) {
     Surface(
         onClick = onClick, shape = RoundedCornerShape(18.dp),
-        color = if (active) Oak.canopy else Oak.forestDeep, contentColor = Oak.onDark,
+        color = Color.White.copy(alpha = if (active) 0.22f else 0.10f), contentColor = Oak.onDark,
         modifier = modifier.heightIn(min = 64.dp),
     ) {
         // Breit: Symbol und Beschriftung nebeneinander (größer, gut im Auto zu treffen)

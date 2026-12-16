@@ -1,0 +1,11 @@
+• Regal-Ansicht: Bücher als Buchrücken auf Holzbrettern (umschaltbar)
+• Player in den Farben des Covers, Gesamt-Buch-Leiste mit Kapitel-Strichen
+• Cover fliegt vom Mini-Player in den Player
+• Fortschritt, Läuft-Anzeige und „Gehört“-Siegel auf den Kacheln
+• Buch zu Ende: Eichenblätter rieseln
+• Schlaftimer mit Nachthimmel und sinkendem Mond
+• Querformat: Cover unscharf als Hintergrund (ab Android 12)
+• Startbild mit wachsender Eiche (ab Android 12)
+• Fortschritt beim Einlesen der Bibliothek
+• Weiterhören nach Neustart, Bibliothek für Auto und Android Auto, Sprachbefehl „Spiele … mit OakTales“
+• Hörstand wird abgeglichen, sobald wieder Netz da ist

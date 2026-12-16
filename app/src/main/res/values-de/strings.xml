@@ -203,4 +203,13 @@
     </plurals>
     <string name="authors">Autoren</string>
     <string name="all_books">Alle Bücher</string>
+    <string name="badge_heard">GEHÖRT</string>
+    <string name="n_of_m">%1$d von %2$d</string>
+    <string name="view">Ansicht</string>
+    <string name="view_and_sort">Ansicht und Sortierung</string>
+    <string name="view_grid">Raster</string>
+    <string name="view_shelf">Regal</string>
+    <string name="view_shelf_hint">Das Regal zeigt die Bücher als Buchrücken – nach Autor auf eigenen Brettern.</string>
+    <string name="sort_by_label">Sortieren nach</string>
+    <string name="part_of">Teil %1$d von %2$d</string>
 </resources>
