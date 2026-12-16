@@ -1,0 +1,2 @@
+• Mini-Player mit Knöpfen: Titel zurück, −30 s, Play/Pause, +30 s, Titel vor
+• Auf breiten Displays (Auto) sitzen die Knöpfe in der Mitte

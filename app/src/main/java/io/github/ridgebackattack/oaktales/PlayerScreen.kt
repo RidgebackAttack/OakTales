@@ -110,13 +110,13 @@ fun TickWhileVisible() {
 }
 
 /** Sprung-Symbole passend zur eingestellten Sprungweite (für 15 und 60 s gibt es kein eigenes). */
-private fun backIcon(sec: Int) = when (sec) {
+internal fun backIcon(sec: Int) = when (sec) {
     10 -> Icons.Default.Replay10
     30 -> Icons.Default.Replay30
     else -> Icons.Default.Replay
 }
 
-private fun forwardIcon(sec: Int) = when (sec) {
+internal fun forwardIcon(sec: Int) = when (sec) {
     10 -> Icons.Default.Forward10
     30 -> Icons.Default.Forward30
     else -> Icons.Default.FastForward
@@ -371,7 +371,7 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
 }
 
 /** Zum vorigen/nächsten Kapitel. Zurück: erst an den Anfang des aktuellen, wenn schon > 3 s gehört. */
-private fun jumpSection(b: Book, sec: Section, dir: Int, pos: Long) {
+internal fun jumpSection(b: Book, sec: Section, dir: Int, pos: Long) {
     if (b.chapters.isEmpty()) {
         val t = (sec.track + dir).coerceIn(0, b.tracks.lastIndex)
         if (dir < 0 && pos - sec.startMs > 3000) PlayerConn.seekTo(sec.track, 0) else PlayerConn.seekTo(t, 0)

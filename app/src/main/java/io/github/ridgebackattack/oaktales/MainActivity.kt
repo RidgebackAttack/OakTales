@@ -3,6 +3,9 @@ package io.github.ridgebackattack.oaktales
 import android.Manifest
 import android.os.Build
 import android.app.SearchManager
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.animation.core.tween
@@ -222,6 +225,38 @@ private fun Tabs(
     }
 }
 
+/** Titel zurück, −30, Play/Pause, +30, Titel vor. */
+@Composable
+private fun MiniControls(book: Book, sec: Section, posMs: Long, playing: Boolean, k: Float, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (k > 1f) 14.dp else 2.dp)) {
+        IconButton(onClick = { jumpSection(book, sec, -1, posMs) }, modifier = Modifier.size(36.dp * k)) {
+            Icon(Icons.Default.SkipPrevious, stringResource(R.string.prev_chapter), Modifier.size(24.dp * k))
+        }
+        IconButton(
+            onClick = { PlayerConn.back() }, modifier = Modifier.size(40.dp * k),
+            colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White.copy(alpha = 0.13f), contentColor = Oak.onDark),
+        ) { Icon(backIcon(Settings.skipBackSec), stringResource(R.string.skip_back, Settings.skipBackSec), Modifier.size(24.dp * k)) }
+        Surface(
+            onClick = { PlayerConn.toggle() }, modifier = Modifier.size(46.dp * k),
+            shape = RoundedCornerShape(15.dp * k), color = Oak.gold, contentColor = Oak.forest,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    stringResource(if (playing) R.string.pause else R.string.play), Modifier.size(28.dp * k),
+                )
+            }
+        }
+        IconButton(
+            onClick = { PlayerConn.forward() }, modifier = Modifier.size(40.dp * k),
+            colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White.copy(alpha = 0.13f), contentColor = Oak.onDark),
+        ) { Icon(forwardIcon(Settings.skipForwardSec), stringResource(R.string.skip_forward, Settings.skipForwardSec), Modifier.size(24.dp * k)) }
+        IconButton(onClick = { jumpSection(book, sec, 1, posMs) }, modifier = Modifier.size(36.dp * k)) {
+            Icon(Icons.Default.SkipNext, stringResource(R.string.next_chapter), Modifier.size(24.dp * k))
+        }
+    }
+}
+
 /** Am Buchende: „Weiter mit Band …“ – mit Countdown, falls der nächste Band von selbst startet. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -290,21 +325,30 @@ private fun MiniPlayer(onOpen: () -> Unit) {
                 progress = { frac }, color = Oak.gold, trackColor = Color.White.copy(alpha = 0.2f),
                 modifier = Modifier.fillMaxWidth().height(3.dp), drawStopIndicator = {},
             )
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BookCover(book, sharedCover(book.id).size(44.dp).clip(RoundedCornerShape(10.dp)))
-                Spacer(Modifier.width(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        sectionOf(book, st.track, st.posMs, st.durMs).title, style = MaterialTheme.typography.bodySmall,
-                        color = subOnDark(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
+            val sec = sectionOf(book, st.track, st.posMs, st.durMs)
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // Breites Display (Auto): Knöpfe in der Mitte, sonst rechts neben dem Titel
+                val wide = maxWidth >= 700.dp
+                val info: @Composable (Modifier) -> Unit = { m ->
+                    Row(m, verticalAlignment = Alignment.CenterVertically) {
+                        BookCover(book, sharedCover(book.id).size(44.dp).clip(RoundedCornerShape(10.dp)))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                sec.title, style = MaterialTheme.typography.bodySmall,
+                                color = subOnDark(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
-                IconButton(onClick = { PlayerConn.toggle() }) {
-                    Icon(
-                        if (st.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        stringResource(if (st.playing) R.string.pause else R.string.play), tint = Oak.gold,
-                    )
+                if (wide) Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    info(Modifier.align(Alignment.CenterStart).fillMaxWidth(0.3f))
+                    MiniControls(book, sec, st.posMs, st.playing, 1.15f, Modifier.align(Alignment.Center))
+                } else Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    info(Modifier.weight(1f))
+                    Spacer(Modifier.width(6.dp))
+                    MiniControls(book, sec, st.posMs, st.playing, 1f)
                 }
             }
         }
