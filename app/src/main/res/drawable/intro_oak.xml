@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Startbild-Teil (Eiche): gleicher Ausschnitt wie die anderen Teile, damit sie genau übereinanderliegen -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="68dp" android:height="64dp" android:viewportWidth="68" android:viewportHeight="64">
+    <group android:translateX="-20" android:translateY="-14">
+        <group android:translateX="-3.2" android:translateY="-7" android:scaleX="0.13" android:scaleY="0.13">
+            <path android:fillColor="#7FB08A" android:pathData="M268,300a62,62 0 1,0 124,0a62,62 0 1,0 -124,0zM322,250a78,78 0 1,0 156,0a78,78 0 1,0 -156,0zM412,268a70,70 0 1,0 140,0a70,70 0 1,0 -140,0zM490,314a52,52 0 1,0 104,0a52,52 0 1,0 -104,0zM392,330a60,60 0 1,0 120,0a60,60 0 1,0 -120,0zM315,334a55,55 0 1,0 110,0a55,55 0 1,0 -110,0zM329,300h220a33,33 0 0,1 0,66h-220a33,33 0 0,1 0,-66z" />
+            <path android:strokeColor="#CFE3D3" android:strokeWidth="8" android:pathData="M352,304L410,246L478,282L530,322L452,334L352,304ZM410,246L452,334" />
+        </group>
+    </group>
+</vector>

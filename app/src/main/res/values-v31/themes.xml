@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Ab Android 12: Startbild mit wachsender Eiche -->
+    <!-- Ab Android 12: nur die grüne Fläche; die Animation läuft danach in der App (sonst bricht Android sie ab) -->
     <style name="Theme.OakTales" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/ot_ground</item>
+        <item name="android:windowBackground">@color/ot_forest</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowSplashScreenBackground">@color/ot_forest</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_anim</item>
-        <item name="android:windowSplashScreenAnimationDuration">1000</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_blank</item>
     </style>
 </resources>

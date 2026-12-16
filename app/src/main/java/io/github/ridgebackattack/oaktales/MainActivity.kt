@@ -86,7 +86,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { OakTheme { Root() } }
+        val coldStart = savedInstanceState == null
+        setContent {
+            OakTheme {
+                // Beim Kaltstart das eigene Startbild über die (schon ladende) App legen
+                var intro by rememberSaveable { mutableStateOf(coldStart) }
+                Box(Modifier.fillMaxSize()) {
+                    Root()
+                    if (intro) Intro(onDone = { intro = false })
+                }
+            }
+        }
         lifecycleScope.launch { runCatching { PlayerConn.connect(this@MainActivity) } }
         if (savedInstanceState == null) playFromSearch(intent)
     }

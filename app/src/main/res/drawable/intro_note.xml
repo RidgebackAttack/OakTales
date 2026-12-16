@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Startbild-Teil (Note): gleicher Ausschnitt wie die anderen Teile, damit sie genau übereinanderliegen -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="68dp" android:height="64dp" android:viewportWidth="68" android:viewportHeight="64">
+    <group android:translateX="-20" android:translateY="-14">
+        <group android:translateX="56" android:translateY="38">
+            <group android:pivotX="-4" android:pivotY="10" android:rotation="-20">
+                <path android:fillColor="#A86A35" android:pathData="M-9.2,10a5.2,4 0 1,0 10.4,0a5.2,4 0 1,0 -10.4,0z" />
+            </group>
+            <path android:fillColor="#A86A35" android:pathData="M0.2,-12h2.4v22h-2.4z" />
+            <path android:fillColor="#A86A35" android:pathData="M2.6,-12 C3.5,-6 11,-5 9.5,4 C8.5,-1 5,-3 2.6,-4 Z" />
+        </group>
+    </group>
+</vector>
