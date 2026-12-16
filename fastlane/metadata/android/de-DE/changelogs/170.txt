@@ -1,0 +1,3 @@
+• Weiterhören-Karte antippen öffnet den Player mit dem Buch (statt „Es läuft gerade nichts“)
+• Player öffnet ohne geladenes Buch das zuletzt gehörte
+• Querformat: Hintergrund reicht bis unter die Leiste des Systems – kein farbiger Streifen mehr oben

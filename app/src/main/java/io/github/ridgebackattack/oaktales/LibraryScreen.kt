@@ -157,7 +157,10 @@ fun LibraryScreen(openPlayer: () -> Unit, openSeries: (String) -> Unit) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             SectionLabel(stringResource(R.string.continue_listening))
-                            ContinueCard(current, progress.books[current.id], onOpen = openPlayer) {
+                            ContinueCard(current, progress.books[current.id], onOpen = {
+                                // Player mit diesem Buch öffnen (geladen, aber noch nicht abspielend)
+                                scope.launch { PlayerConn.load(ctx, current); openPlayer() }
+                            }) {
                                 scope.launch { PlayerConn.play(ctx, current); openPlayer() }
                             }
                         }

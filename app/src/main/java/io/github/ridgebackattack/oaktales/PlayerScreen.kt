@@ -1,5 +1,6 @@
 package io.github.ridgebackattack.oaktales
 
+import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.blur
@@ -145,6 +146,9 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
     val books by Library.books.collectAsStateLifecycle()
     val book = remember(books, st.bookId) { st.bookId?.let { Library.book(it) } }
     if (book == null) {
+        // Nichts geladen (z. B. direkt nach dem Start): das zuletzt gehörte Buch bereitlegen
+        val ctx = LocalContext.current
+        LaunchedEffect(Unit) { Progress.lastBook()?.let { runCatching { PlayerConn.load(ctx, it) } } }
         Box(Modifier.fillMaxSize().background(playerBase().second).statusBarsPadding(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.nothing_playing), color = Oak.onDark)
@@ -287,8 +291,8 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
     }
 
     BoxWithConstraints(
+        // Hintergrund (Farben, unscharfes Cover) reicht bis unter die Leisten des Systems; nur der Inhalt hält Abstand
         Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(top, lerp(top, bottom, 0.45f), bottom)))
-            .statusBarsPadding().navigationBarsPadding()
     ) {
         val wideLayout = maxWidth > maxHeight * 1.3f
         // Querformat: das Cover verschwommen als ganzer Hintergrund (Unschärfe gibt es erst ab Android 12)
@@ -304,6 +308,8 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
             )
         }
         if (sleeping) SleepSky(Modifier.fillMaxSize())
+
+        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
         // Querformat (z. B. Auto-Display): Cover links über die ganze Höhe, Steuerung rechts
         if (wideLayout) {
             Row(Modifier.fillMaxSize().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(28.dp)) {
@@ -353,6 +359,7 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
                 Spacer(Modifier.height(24.dp))
                 Box(Modifier.padding(bottom = 16.dp)) { actions(false) }
             }
+        }
         }
     }
 

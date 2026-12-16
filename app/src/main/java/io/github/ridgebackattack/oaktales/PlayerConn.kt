@@ -62,7 +62,13 @@ object PlayerConn {
     }
 
     /** Buch abspielen – an der gespeicherten Stelle oder an [track]/[posMs]. */
-    suspend fun play(ctx: Context, book: Book, track: Int? = null, posMs: Long? = null) {
+    /** Buch in den Player laden, ohne abzuspielen (z. B. beim Öffnen des Players aus der Bibliothek). */
+    suspend fun load(ctx: Context, book: Book) {
+        if (_state.value.bookId == book.id) return
+        play(ctx, book, start = false)
+    }
+
+    suspend fun play(ctx: Context, book: Book, track: Int? = null, posMs: Long? = null, start: Boolean = true) {
         NextUp.dismiss()
         val c = connect(ctx)
         val saved = Progress.of(book.id)
@@ -74,6 +80,10 @@ object PlayerConn {
             val items = book.tracks.indices.map { MediaItem.Builder().setMediaId(mediaId(book.id, it)).build() }
             c.setMediaItems(items, startTrack.coerceIn(0, items.lastIndex), startPos)
             c.prepare()
+        }
+        if (!start) {
+            refresh()
+            return
         }
         if (saved?.finished == true && track == null) Progress.markFinished(book.id, false)
         c.play()
