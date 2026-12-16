@@ -145,7 +145,7 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
     val books by Library.books.collectAsStateLifecycle()
     val book = remember(books, st.bookId) { st.bookId?.let { Library.book(it) } }
     if (book == null) {
-        Box(Modifier.fillMaxSize().background(Oak.forest).statusBarsPadding(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxSize().background(playerBase().second).statusBarsPadding(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(R.string.nothing_playing), color = Oak.onDark)
                 if (onClose != null) TextButton(onClick = onClose) { Text(stringResource(R.string.back), color = Oak.gold) }
@@ -162,9 +162,9 @@ fun PlayerScreen(onClose: (() -> Unit)?, openChapters: () -> Unit) {
     val finished = prog.books[book.id]?.finished == true
     // Hintergrund in den Farben des Covers; bei laufendem Schlaftimer Nachthimmel, alles etwas gedämpft
     val sleeping = st.sleepAt > 0
-    val tones = rememberCoverTones(book)
-    val top by animateColorAsState(if (sleeping) NightSky else tones?.first ?: Oak.forest, tween(700), label = "top")
-    val bottom by animateColorAsState(if (sleeping) NightSky else tones?.second ?: Oak.forest, tween(700), label = "bottom")
+    val tones = rememberCoverTones(book) ?: playerBase()
+    val top by animateColorAsState(if (sleeping) NightSky else tones.first, tween(700), label = "top")
+    val bottom by animateColorAsState(if (sleeping) NightSky else tones.second, tween(700), label = "bottom")
     val dim by animateFloatAsState(if (sleeping) 0.6f else 1f, tween(700), label = "dim")
     val coverFile = remember(book.coverFile) { Library.coverOf(book) }
     val cover: @Composable (Modifier) -> Unit = { m ->

@@ -34,6 +34,7 @@ object Settings {
         val pass = Secrets.open(sp.getString("password", "") ?: "")
         val dav = sp.getString("davRoot", "") ?: ""
         _account.value = if (server.isNotEmpty() && user.isNotEmpty() && dav.isNotEmpty()) Account(server, user, pass, dav) else null
+        _theme.value = sp.getInt("theme", THEME_AUTO)
         _folders.value = sp.getString("folders", null)?.split('\n') ?: listOf(sp.getString("folder", "") ?: "")
     }
 
@@ -112,6 +113,19 @@ object Settings {
     var saveCoversToCloud: Boolean
         get() = sp.getBoolean("saveCovers", true)
         set(v) = sp.edit { putBoolean("saveCovers", v) }
+
+    const val THEME_AUTO = 0
+    const val THEME_DAY = 1
+    const val THEME_NIGHT = 2
+    private val _theme = MutableStateFlow(THEME_AUTO)
+    /** Darstellung: automatisch (wie das Gerät), Tag oder Nacht. */
+    val themeFlow: StateFlow<Int> = _theme
+    var theme: Int
+        get() = _theme.value
+        set(v) {
+            sp.edit { putInt("theme", v) }
+            _theme.value = v
+        }
 
     /** Neu hinzugekommene Bücher als Benachrichtigung melden. */
     var notifyNew: Boolean

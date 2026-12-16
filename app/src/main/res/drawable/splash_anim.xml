@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:drawable="@drawable/splash_icon">
+    <target android:name="book" android:animation="@animator/book_open" />
     <target android:name="oak" android:animation="@animator/oak_grow" />
+    <target android:name="note" android:animation="@animator/note_pop" />
 </animated-vector>

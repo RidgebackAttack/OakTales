@@ -22,6 +22,13 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import android.app.Activity
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -91,21 +98,40 @@ private val light = lightColorScheme(
     inverseSurface = Oak.forest, inverseOnSurface = Oak.onDark,
 )
 
+/** Nachtansicht: tiefes Blau (wie der Abendhimmel im Player), Gold bleibt die Akzentfarbe. */
+object Night {
+    val bg = Color(0xFF121A26)
+    val surface = Color(0xFF1A2436)
+    val variant = Color(0xFF222F47)
+    val selected = Color(0xFF2E4166)
+    val line = Color(0xFF2A3A57)
+    val text = Color(0xFFEEF2F8)
+    val sub = Color(0xFFB8C6DE)
+    val label = Color(0xFF8FA3C4)
+}
+
 private val dark = darkColorScheme(
-    primary = Oak.mintLight, onPrimary = Oak.forest,
-    primaryContainer = Oak.canopy, onPrimaryContainer = Oak.onDark,
-    secondary = Oak.outline, onSecondary = Oak.forest,
-    secondaryContainer = Oak.leaf, onSecondaryContainer = Oak.onDark,
+    primary = Color(0xFFD5E0F2), onPrimary = Night.bg,
+    primaryContainer = Night.selected, onPrimaryContainer = Night.text,
+    secondary = Night.label, onSecondary = Night.bg,
+    secondaryContainer = Night.line, onSecondaryContainer = Night.text,
     tertiary = Oak.gold, onTertiary = Oak.forest,
     tertiaryContainer = Oak.gold, onTertiaryContainer = Oak.forest,
-    background = Color(0xFF142820), onBackground = Oak.onDark,
-    surface = Color(0xFF142820), onSurface = Oak.onDark,
-    surfaceVariant = Oak.forestDeep, onSurfaceVariant = Oak.mintLight,
-    surfaceContainerLowest = Color(0xFF0F1F18), surfaceContainerLow = Color(0xFF182E24),
-    surfaceContainer = Oak.forest, surfaceContainerHigh = Oak.forestDeep, surfaceContainerHighest = Color(0xFF2C4D3E),
-    outline = Oak.sage, outlineVariant = Color(0xFF2C4D3E),
-    inverseSurface = Oak.mint, inverseOnSurface = Oak.forest,
+    background = Night.bg, onBackground = Night.text,
+    surface = Night.bg, onSurface = Night.text,
+    surfaceVariant = Night.variant, onSurfaceVariant = Night.sub,
+    surfaceContainerLowest = Color(0xFF0D131D), surfaceContainerLow = Color(0xFF161F2E),
+    surfaceContainer = Night.surface, surfaceContainerHigh = Night.variant, surfaceContainerHighest = Color(0xFF2A3854),
+    outline = Night.label, outlineVariant = Night.line,
+    inverseSurface = Color(0xFFE6EDF7), inverseOnSurface = Night.bg,
 )
+
+/** true, solange die Nachtansicht aktiv ist. */
+val LocalNight = staticCompositionLocalOf { false }
+
+/** Grundfarbe für Player und Mini-Player (ohne Cover-Farben). */
+@Composable
+fun playerBase(): Pair<Color, Color> = if (LocalNight.current) Night.selected to Night.bg else Oak.forest to Oak.forest
 
 private fun typo(): Typography {
     val t = Typography()
@@ -131,7 +157,23 @@ private fun typo(): Typography {
 
 @Composable
 fun OakTheme(content: @Composable () -> Unit) {
-    val scheme = if (isSystemInDarkTheme()) dark else light
+    val mode by Settings.themeFlow.collectAsState()
+    val night = when (mode) {
+        Settings.THEME_DAY -> false
+        Settings.THEME_NIGHT -> true
+        else -> isSystemInDarkTheme()
+    }
+    val scheme = if (night) dark else light
+    // Statusleiste und Navigationsleiste: Symbole passend hell oder dunkel
+    val view = LocalView.current
+    if (!view.isInEditMode) SideEffect {
+        (view.context as? Activity)?.window?.let { w ->
+            WindowCompat.getInsetsController(w, view).apply {
+                isAppearanceLightStatusBars = !night
+                isAppearanceLightNavigationBars = !night
+            }
+        }
+    }
     MaterialTheme(
         colorScheme = scheme,
         typography = typo(),
@@ -144,7 +186,7 @@ fun OakTheme(content: @Composable () -> Unit) {
         ),
     ) {
         // Standard-Textfarbe passend zum Hintergrund – sonst bleibt Text außerhalb einer Surface schwarz (Dunkelmodus)
-        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, content = content)
+        CompositionLocalProvider(LocalContentColor provides scheme.onBackground, LocalNight provides night, content = content)
     }
 }
 

@@ -282,7 +282,7 @@ private fun MiniPlayer(onOpen: () -> Unit) {
     val book = remember(books, st.bookId) { st.bookId?.let { Library.book(it) } } ?: return
     TickWhileVisible()
     val frac = if (book.durationMs > 0) (book.absolute(st.track, st.posMs).toFloat() / book.durationMs).coerceIn(0f, 1f) else 0f
-    Surface(onClick = onOpen, color = Oak.forest, contentColor = Oak.onDark) {
+    Surface(onClick = onOpen, color = playerBase().first, contentColor = Oak.onDark) {
         Column {
             LinearProgressIndicator(
                 progress = { frac }, color = Oak.gold, trackColor = Oak.leaf,

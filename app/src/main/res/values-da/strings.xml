@@ -212,4 +212,10 @@
     <string name="view_shelf_hint">Reolen viser bøgerne som bogrygge – én hylde pr. forfatter.</string>
     <string name="sort_by_label">Sortér efter</string>
     <string name="part_of">Del %1$d af %2$d</string>
+    <string name="set_look">Udseende</string>
+    <string name="theme">Visning</string>
+    <string name="theme_auto">Automatisk</string>
+    <string name="theme_day">Dag</string>
+    <string name="theme_night">Nat</string>
+    <string name="theme_hint">Automatisk følger enheden: lyst om dagen, natvisning om aftenen.</string>
 </resources>

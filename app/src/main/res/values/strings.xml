@@ -213,4 +213,10 @@
     <string name="view_shelf_hint">The shelf shows books as spines – one shelf per author.</string>
     <string name="sort_by_label">Sort by</string>
     <string name="part_of">Part %1$d of %2$d</string>
+    <string name="set_look">Appearance</string>
+    <string name="theme">Display</string>
+    <string name="theme_auto">Automatic</string>
+    <string name="theme_day">Day</string>
+    <string name="theme_night">Night</string>
+    <string name="theme_hint">Automatic follows the device: light by day, the night view in the evening.</string>
 </resources>

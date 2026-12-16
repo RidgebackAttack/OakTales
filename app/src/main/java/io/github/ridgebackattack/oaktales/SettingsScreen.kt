@@ -21,6 +21,9 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -43,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.work.WorkManager
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(addFolder: () -> Unit, onLogout: () -> Unit) {
     val ctx = LocalContext.current
@@ -80,6 +83,24 @@ fun SettingsScreen(addFolder: () -> Unit, onLogout: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(stringResource(R.string.tab_settings), style = MaterialTheme.typography.headlineSmall)
+
+        SectionLabel(stringResource(R.string.set_look), Modifier.padding(top = 8.dp))
+        Card {
+            val theme by Settings.themeFlow.collectAsStateLifecycle()
+            Text(stringResource(R.string.theme), style = MaterialTheme.typography.titleMedium)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                listOf(
+                    Settings.THEME_AUTO to R.string.theme_auto, Settings.THEME_DAY to R.string.theme_day,
+                    Settings.THEME_NIGHT to R.string.theme_night,
+                ).forEachIndexed { i, (v, label) ->
+                    SegmentedButton(
+                        selected = theme == v, onClick = { Settings.theme = v },
+                        shape = SegmentedButtonDefaults.itemShape(i, 3),
+                    ) { Text(stringResource(label), maxLines = 1) }
+                }
+            }
+            Text(stringResource(R.string.theme_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
 
         SectionLabel(stringResource(R.string.set_account), Modifier.padding(top = 8.dp))
         Card {

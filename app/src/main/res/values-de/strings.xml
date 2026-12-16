@@ -212,4 +212,10 @@
     <string name="view_shelf_hint">Das Regal zeigt die Bücher als Buchrücken – nach Autor auf eigenen Brettern.</string>
     <string name="sort_by_label">Sortieren nach</string>
     <string name="part_of">Teil %1$d von %2$d</string>
+    <string name="set_look">Aussehen</string>
+    <string name="theme">Darstellung</string>
+    <string name="theme_auto">Automatisch</string>
+    <string name="theme_day">Tag</string>
+    <string name="theme_night">Nacht</string>
+    <string name="theme_hint">Automatisch folgt dem Gerät: tagsüber hell, abends die Nachtansicht.</string>
 </resources>
