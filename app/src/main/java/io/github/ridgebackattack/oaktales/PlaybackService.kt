@@ -267,7 +267,7 @@ class PlaybackService : MediaLibraryService() {
         MediaMetadata.Builder()
             .setTitle(b.title)
             .setArtist(b.author.ifEmpty { null })
-            .setSubtitle(listOfNotNull(b.author.ifEmpty { null }, if (b.durationMs > 0) duration(b.durationMs) else null).joinToString(" · "))
+            .setSubtitle(listOfNotNull(b.author.ifEmpty { null }, if (b.durationMs > 0) durationText(this, b.durationMs) else null).joinToString(" · "))
             .setArtworkUri(Library.coverOf(b)?.let { coverUri(it, pkg) })
             .setIsBrowsable(false).setIsPlayable(true)
             .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)

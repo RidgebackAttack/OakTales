@@ -22,6 +22,14 @@ fun duration(ms: Long): String {
     return if (h > 0) stringResource(R.string.dur_h_m, h, m) else stringResource(R.string.dur_m, m)
 }
 
+/** Dauer ohne Compose (für den Wiedergabedienst). */
+fun durationText(ctx: android.content.Context, ms: Long): String {
+    val min = (ms.coerceAtLeast(0) + 30_000) / 60_000
+    val h = (min / 60).toInt()
+    val m = (min % 60).toInt()
+    return if (h > 0) ctx.getString(R.string.dur_h_m, h, m) else ctx.getString(R.string.dur_m, m)
+}
+
 fun bytes(b: Long): String = when {
     b >= 1L shl 30 -> String.format(Locale.getDefault(), "%.1f GB", b / (1L shl 30).toDouble())
     b >= 1L shl 20 -> String.format(Locale.getDefault(), "%.0f MB", b / (1L shl 20).toDouble())
