@@ -9,6 +9,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
@@ -76,6 +77,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.random.Random
@@ -290,7 +292,7 @@ fun SleepSky(modifier: Modifier = Modifier) {
     val stars = remember { val r = Random(7); List(16) { Triple(r.nextFloat(), r.nextFloat() * 0.45f, r.nextFloat()) } }
     Canvas(modifier) {
         stars.forEach { (x, y, phase) ->
-            val a = 0.2f + 0.7f * abs(sin((twinkle.value + phase) * Math.PI.toFloat()))
+            val a: Float = 0.2f + 0.7f * abs(sin((twinkle.value + phase) * PI.toFloat()))
             drawCircle(Color.White.copy(alpha = a), 1.6.dp.toPx(), Offset(x * size.width, y * size.height))
         }
         val r = 32.dp.toPx()
