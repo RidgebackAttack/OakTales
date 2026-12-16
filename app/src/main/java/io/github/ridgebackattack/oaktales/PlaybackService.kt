@@ -21,11 +21,21 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.CommandButton
 import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.launch
+
+private const val ROOT = "root"
+private const val CONTINUE = "continue"
+private const val AUTHORS = "authors"
+private const val ALL = "all"
+private const val AUTHOR = "author|"
+private const val BOOK = "book|"
 
 /** mediaId eines Teils: Buch-ID und Index der Datei. */
 fun mediaId(bookId: String, index: Int) = "$index|$bookId"
@@ -42,8 +52,8 @@ fun parseMediaId(id: String?): Pair<String, Int>? {
  * angesprungen – so geht auch ein Sprung mitten in eine 2-GB-Datei sofort, ohne sie ganz zu laden.
  */
 @OptIn(UnstableApi::class)
-class PlaybackService : MediaSessionService() {
-    private var session: MediaSession? = null
+class PlaybackService : MediaLibraryService() {
+    private var session: MediaLibrarySession? = null
     private lateinit var exo: ExoPlayer
     private val handler = Handler(Looper.getMainLooper())
 
@@ -81,9 +91,8 @@ class PlaybackService : MediaSessionService() {
             this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        session = MediaSession.Builder(this, AudiobookPlayer(exo))
+        session = MediaLibrarySession.Builder(this, AudiobookPlayer(exo), callback)
             .setSessionActivity(open)
-            .setCallback(callback)
             .setMediaButtonPreferences(skipButtons())
             .build()
         setMediaNotificationProvider(
@@ -113,7 +122,7 @@ class PlaybackService : MediaSessionService() {
         )
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val p = session?.player
@@ -134,14 +143,143 @@ class PlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private val callback = object : MediaSession.Callback {
+    /**
+     * Bibliothek für Auto, Android Auto und Systemsteuerung: Weiterhören · Autoren · Alle Bücher.
+     * Ein ganzes Buch hat die mediaId „book|<id>“ und wird beim Abspielen in seine Dateien aufgeteilt.
+     */
+    private val callback = object : MediaLibrarySession.Callback {
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<MediaItem>> =
+            Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, getString(R.string.app_name)), params))
+
+        override fun onGetItem(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String,
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val item = bookOf(mediaId)?.let { bookItem(it, browser.packageName) }
+            return Futures.immediateFuture(
+                if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+            )
+        }
+
+        override fun onGetChildren(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
+            page: Int, pageSize: Int, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+            val books = Library.books.value
+            val pkg = browser.packageName
+            val list: List<MediaItem> = when {
+                parentId == ROOT -> listOf(
+                    folder(CONTINUE, getString(R.string.continue_listening)),
+                    folder(AUTHORS, getString(R.string.authors)),
+                    folder(ALL, getString(R.string.all_books)),
+                )
+                parentId == CONTINUE -> Progress.data.value.books.entries
+                    .filter { !it.value.finished && it.value.updatedAt > 0 }
+                    .sortedByDescending { it.value.updatedAt }
+                    .mapNotNull { Library.book(it.key)?.let { b -> bookItem(b, pkg) } }
+                parentId == AUTHORS -> books.map { it.author }.filter { it.isNotBlank() }
+                    .distinctBy { Names.key(Names.parse(it), true) }
+                    .sortedWith(compareBy(naturalOrder) { Names.key(Names.parse(it), true) })
+                    .map { folder(AUTHOR + it, it) }
+                parentId.startsWith(AUTHOR) -> Library.byAuthor(parentId.removePrefix(AUTHOR)).map { bookItem(it, pkg) }
+                parentId == ALL -> books.map { bookItem(it, pkg) }
+                else -> emptyList()
+            }
+            val from = (page * pageSize).coerceAtMost(list.size)
+            val paged = if (pageSize in 1 until Int.MAX_VALUE) list.subList(from, (from + pageSize).coerceAtMost(list.size)) else list
+            return Futures.immediateFuture(LibraryResult.ofItemList(paged, params))
+        }
+
+        override fun onSearch(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<Void>> {
+            session.notifySearchResultChanged(browser, query, search(query).size, params)
+            return Futures.immediateFuture(LibraryResult.ofVoid())
+        }
+
+        override fun onGetSearchResult(
+            session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String,
+            page: Int, pageSize: Int, params: LibraryParams?,
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            Futures.immediateFuture(LibraryResult.ofItemList(search(query).map { bookItem(it, browser.packageName) }, params))
+
         override fun onAddMediaItems(
             mediaSession: MediaSession,
             controller: MediaSession.ControllerInfo,
             mediaItems: MutableList<MediaItem>,
         ): ListenableFuture<MutableList<MediaItem>> =
             Futures.immediateFuture(mediaItems.mapNotNull { resolve(it) }.toMutableList())
+
+        /** Ein ganzes Buch (aus dem Auto oder per Sprachbefehl) an der gemerkten Stelle starten. */
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val single = mediaItems.singleOrNull()
+            val query = single?.requestMetadata?.searchQuery
+            val book = single?.let { bookOf(it.mediaId) }
+                ?: query?.let { q -> if (single.mediaId.isEmpty()) search(q).firstOrNull() ?: Progress.lastBook() else null }
+            if (book != null) return Futures.immediateFuture(startBook(book))
+            return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+        }
+
+        /** Nach einem Neustart: die Medien-Steuerung bietet das zuletzt gehörte Buch zum Weiterhören an. */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession, controller: MediaSession.ControllerInfo,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val book = Progress.lastBook()
+                ?: return Futures.immediateFailedFuture(UnsupportedOperationException("nichts zum Weiterhören"))
+            return Futures.immediateFuture(startBook(book))
+        }
     }
+
+    private fun bookOf(mediaId: String): Book? =
+        if (mediaId.startsWith(BOOK)) Library.book(mediaId.removePrefix(BOOK)) else null
+
+    private fun startBook(book: Book): MediaSession.MediaItemsWithStartPosition {
+        if (Progress.of(book.id)?.finished == true) Progress.markFinished(book.id, false)
+        NextUp.dismiss()
+        val (track, pos) = Progress.resumePoint(book)
+        val items = book.tracks.indices.mapNotNull { resolve(MediaItem.Builder().setMediaId(mediaId(book.id, it)).build()) }
+        return MediaSession.MediaItemsWithStartPosition(items, track.coerceAtMost((items.size - 1).coerceAtLeast(0)), pos)
+    }
+
+    private fun search(query: String): List<Book> {
+        val words = query.lowercase().split(' ').filter { it.length > 1 }
+        if (words.isEmpty()) return emptyList()
+        return Library.books.value
+            .map { b -> b to words.count { w -> b.title.lowercase().contains(w) || b.author.lowercase().contains(w) } }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .map { it.first }
+    }
+
+    private fun folder(id: String, title: String) = MediaItem.Builder().setMediaId(id).setMediaMetadata(
+        MediaMetadata.Builder().setTitle(title).setIsBrowsable(true).setIsPlayable(false)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_AUDIO_BOOKS).build()
+    ).build()
+
+    private fun bookItem(b: Book, pkg: String) = MediaItem.Builder().setMediaId(BOOK + b.id).setMediaMetadata(
+        MediaMetadata.Builder()
+            .setTitle(b.title)
+            .setArtist(b.author.ifEmpty { null })
+            .setSubtitle(listOfNotNull(b.author.ifEmpty { null }, if (b.durationMs > 0) duration(b.durationMs) else null).joinToString(" · "))
+            .setArtworkUri(Library.coverOf(b)?.let { coverUri(it, pkg) })
+            .setIsBrowsable(false).setIsPlayable(true)
+            .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK)
+            .build()
+    ).build()
+
+    /** Cover für die anfragende App (Auto, Systemsteuerung) lesbar machen: über den eigenen FileProvider. */
+    private fun coverUri(f: java.io.File, pkg: String): Uri? = runCatching {
+        androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", f).also {
+            if (pkg != packageName) grantUriPermission(pkg, it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }.getOrNull()
 
     /** Aus der mediaId die echte Quelle machen: heruntergeladene Datei oder Nextcloud-Adresse. */
     private fun resolve(item: MediaItem): MediaItem? {

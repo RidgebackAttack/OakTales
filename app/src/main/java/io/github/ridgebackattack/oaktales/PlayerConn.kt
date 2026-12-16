@@ -66,11 +66,7 @@ object PlayerConn {
         NextUp.dismiss()
         val c = connect(ctx)
         val saved = Progress.of(book.id)
-        val startTrack = track ?: saved?.takeIf { !it.finished }?.track ?: 0
-        // Fortsetzen an der gespeicherten Stelle: je nach Pausenlänge etwas zurück (wie beim Fortsetzen im Player)
-        val startPos = posMs ?: saved?.takeIf { !it.finished && it.track == startTrack }?.let {
-            (it.posMs - Settings.rewindFor(System.currentTimeMillis() - it.updatedAt)).coerceAtLeast(0)
-        } ?: 0
+        val (startTrack, startPos) = Progress.resumePoint(book, track, posMs)
         val sameBook = _state.value.bookId == book.id && c.mediaItemCount == book.tracks.size
         if (sameBook) {
             c.seekTo(startTrack, startPos)

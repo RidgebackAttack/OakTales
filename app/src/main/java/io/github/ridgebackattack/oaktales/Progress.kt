@@ -127,6 +127,23 @@ object Progress {
     }
 
     /** Mit der Nextcloud abgleichen. [force]: auch ohne lokale Änderung (z. B. beim App-Start). */
+    /**
+     * Wo ein Buch weitergeht: gespeicherte Stelle (je nach Pausenlänge etwas zurück), bei gehörten Büchern von vorn.
+     * [track]/[posMs] erzwingen eine Stelle (Kapitel, Lesezeichen).
+     */
+    fun resumePoint(book: Book, track: Int? = null, posMs: Long? = null): Pair<Int, Long> {
+        val saved = of(book.id)
+        val t = (track ?: saved?.takeIf { !it.finished }?.track ?: 0).coerceIn(0, (book.tracks.size - 1).coerceAtLeast(0))
+        val p = posMs ?: saved?.takeIf { !it.finished && it.track == t }?.let {
+            (it.posMs - Settings.rewindFor(System.currentTimeMillis() - it.updatedAt)).coerceAtLeast(0)
+        } ?: 0
+        return t to p
+    }
+
+    /** Das zuletzt gehörte, noch nicht beendete Buch. */
+    fun lastBook(): Book? = _data.value.books.entries.filter { !it.value.finished && it.value.updatedAt > 0 }
+        .sortedByDescending { it.value.updatedAt }.firstNotNullOfOrNull { Library.book(it.key) }
+
     suspend fun sync(force: Boolean = false) = withContext(Dispatchers.IO) {
         val dav = Settings.webDav() ?: return@withContext
         val path = remotePath() ?: return@withContext

@@ -201,4 +201,6 @@
         <item quantity="one">%d Buch</item>
         <item quantity="other">%d Bücher</item>
     </plurals>
+    <string name="authors">Autoren</string>
+    <string name="all_books">Alle Bücher</string>
 </resources>

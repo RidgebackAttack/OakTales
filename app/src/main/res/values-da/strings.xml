@@ -201,4 +201,6 @@
         <item quantity="one">%d bog</item>
         <item quantity="other">%d bøger</item>
     </plurals>
+    <string name="authors">Forfattere</string>
+    <string name="all_books">Alle bøger</string>
 </resources>
