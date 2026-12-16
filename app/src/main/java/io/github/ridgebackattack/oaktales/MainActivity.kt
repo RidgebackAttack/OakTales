@@ -2,7 +2,10 @@ package io.github.ridgebackattack.oaktales
 
 import android.Manifest
 import android.os.Build
+import android.app.SearchManager
+import android.content.Intent
 import android.os.Bundle
+import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -72,6 +75,20 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent { OakTheme { Root() } }
         lifecycleScope.launch { runCatching { PlayerConn.connect(this@MainActivity) } }
+        if (savedInstanceState == null) playFromSearch(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        playFromSearch(intent)
+    }
+
+    /** Sprachbefehl „Spiele … mit OakTales“ (Assistent, Android Auto): passendes Buch oder das zuletzt gehörte. */
+    private fun playFromSearch(intent: Intent?) {
+        if (intent?.action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH || !Settings.ready) return
+        val query = intent.getStringExtra(SearchManager.QUERY).orEmpty()
+        val book = Library.search(query).firstOrNull() ?: Progress.lastBook() ?: return
+        lifecycleScope.launch { runCatching { PlayerConn.play(this@MainActivity, book) } }
     }
 
     override fun onResume() {

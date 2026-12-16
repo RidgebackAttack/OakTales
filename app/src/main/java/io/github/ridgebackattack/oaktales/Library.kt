@@ -182,6 +182,17 @@ object Library {
         }.minByOrNull { it.seriesIndex }
     }
 
+    /** Bücher, deren Titel oder Autor möglichst viele Wörter der Suche enthält (Sprachbefehle, Auto). */
+    fun search(query: String): List<Book> {
+        val words = query.lowercase().split(' ').filter { it.length > 1 }
+        if (words.isEmpty()) return emptyList()
+        return _books.value
+            .map { b -> b to words.count { w -> b.title.lowercase().contains(w) || b.author.lowercase().contains(w) } }
+            .filter { it.second > 0 }
+            .sortedByDescending { it.second }
+            .map { it.first }
+    }
+
     /** Alle Bücher eines Autors (für die Reihen-Übersicht), nach Reihe und Band. */
     fun byAuthor(author: String): List<Book> {
         val key = Names.key(Names.parse(author), true)

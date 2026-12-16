@@ -25,6 +25,7 @@ import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
+import androidx.media3.session.SessionError
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
@@ -158,7 +159,7 @@ class PlaybackService : MediaLibraryService() {
         ): ListenableFuture<LibraryResult<MediaItem>> {
             val item = bookOf(mediaId)?.let { bookItem(it, browser.packageName) }
             return Futures.immediateFuture(
-                if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE)
+                if (item != null) LibraryResult.ofItem(item, null) else LibraryResult.ofError(SessionError.ERROR_BAD_VALUE)
             )
         }
 
@@ -194,7 +195,7 @@ class PlaybackService : MediaLibraryService() {
         override fun onSearch(
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<Void>> {
-            session.notifySearchResultChanged(browser, query, search(query).size, params)
+            session.notifySearchResultChanged(browser, query, Library.search(query).size, params)
             return Futures.immediateFuture(LibraryResult.ofVoid())
         }
 
@@ -202,7 +203,7 @@ class PlaybackService : MediaLibraryService() {
             session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String,
             page: Int, pageSize: Int, params: LibraryParams?,
         ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
-            Futures.immediateFuture(LibraryResult.ofItemList(search(query).map { bookItem(it, browser.packageName) }, params))
+            Futures.immediateFuture(LibraryResult.ofItemList(Library.search(query).map { bookItem(it, browser.packageName) }, params))
 
         override fun onAddMediaItems(
             mediaSession: MediaSession,
@@ -222,7 +223,7 @@ class PlaybackService : MediaLibraryService() {
             val single = mediaItems.singleOrNull()
             val query = single?.requestMetadata?.searchQuery
             val book = single?.let { bookOf(it.mediaId) }
-                ?: query?.let { q -> if (single.mediaId.isEmpty()) search(q).firstOrNull() ?: Progress.lastBook() else null }
+                ?: query?.let { q -> if (single.mediaId.isEmpty()) Library.search(q).firstOrNull() ?: Progress.lastBook() else null }
             if (book != null) return Futures.immediateFuture(startBook(book))
             return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
         }
@@ -246,16 +247,6 @@ class PlaybackService : MediaLibraryService() {
         val (track, pos) = Progress.resumePoint(book)
         val items = book.tracks.indices.mapNotNull { resolve(MediaItem.Builder().setMediaId(mediaId(book.id, it)).build()) }
         return MediaSession.MediaItemsWithStartPosition(items, track.coerceAtMost((items.size - 1).coerceAtLeast(0)), pos)
-    }
-
-    private fun search(query: String): List<Book> {
-        val words = query.lowercase().split(' ').filter { it.length > 1 }
-        if (words.isEmpty()) return emptyList()
-        return Library.books.value
-            .map { b -> b to words.count { w -> b.title.lowercase().contains(w) || b.author.lowercase().contains(w) } }
-            .filter { it.second > 0 }
-            .sortedByDescending { it.second }
-            .map { it.first }
     }
 
     private fun folder(id: String, title: String) = MediaItem.Builder().setMediaId(id).setMediaMetadata(
