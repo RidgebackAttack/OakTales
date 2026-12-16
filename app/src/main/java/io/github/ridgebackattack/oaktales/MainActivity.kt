@@ -3,6 +3,7 @@ package io.github.ridgebackattack.oaktales
 import android.Manifest
 import android.os.Build
 import android.app.SearchManager
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material.icons.filled.SkipPrevious
 import androidx.compose.material.icons.filled.SkipNext
@@ -312,6 +313,7 @@ private fun EndSheet() {
 }
 
 /** Leiste über der Navigation, solange etwas geladen ist. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun MiniPlayer(onOpen: () -> Unit) {
     val st by PlayerConn.state.collectAsStateLifecycle()
@@ -334,10 +336,14 @@ private fun MiniPlayer(onOpen: () -> Unit) {
                         BookCover(book, sharedCover(book.id).size(44.dp).clip(RoundedCornerShape(10.dp)))
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(book.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            // Zu lange Titel laufen langsam durch (nach kurzer Pause)
                             Text(
-                                sec.title, style = MaterialTheme.typography.bodySmall,
-                                color = subOnDark(), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                book.title, style = MaterialTheme.typography.titleSmall, maxLines = 1,
+                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, repeatDelayMillis = 3000),
+                            )
+                            Text(
+                                sec.title, style = MaterialTheme.typography.bodySmall, color = subOnDark(), maxLines = 1,
+                                modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 2000, repeatDelayMillis = 3000),
                             )
                         }
                     }
