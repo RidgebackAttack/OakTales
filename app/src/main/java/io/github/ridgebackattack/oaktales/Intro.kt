@@ -24,12 +24,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
 /** Dauer der Teile (Sekunden): Buch klappt auf, Eiche wächst heraus, Note erscheint, kurz stehen lassen. */
-private const val BOOK_END = 0.9f
-private const val OAK_START = 0.8f
-private const val OAK_END = 2.0f
-private const val NOTE_START = 1.9f
-private const val NOTE_END = 2.5f
-private const val TOTAL = 3.0f
+private const val BOOK_END = 0.45f
+private const val OAK_START = 0.4f
+private const val OAK_END = 1.0f
+private const val NOTE_START = 0.95f
+private const val NOTE_END = 1.25f
+private const val TOTAL = 1.5f
 
 /** Anteil 0..1 eines Abschnitts zur Zeit [t], mit Kurve. */
 private fun part(t: Float, from: Float, to: Float, easing: androidx.compose.animation.core.Easing) =
@@ -37,7 +37,7 @@ private fun part(t: Float, from: Float, to: Float, easing: androidx.compose.anim
 
 /**
  * Startbild beim Kaltstart: das Buch klappt auf, die Eiche wächst heraus, die Note erscheint.
- * Läuft immer ganz durch (ca. 3 s); ein Tipp überspringt es.
+ * Läuft immer ganz durch (ca. 1,5 s); ein Tipp überspringt es.
  */
 @Composable
 fun Intro(onDone: () -> Unit) {
@@ -45,7 +45,7 @@ fun Intro(onDone: () -> Unit) {
     val fade = remember { Animatable(1f) }
     LaunchedEffect(Unit) {
         time.animateTo(TOTAL, tween((TOTAL * 1000).toInt(), easing = LinearEasing))
-        fade.animateTo(0f, tween(350))
+        fade.animateTo(0f, tween(180))
         onDone()
     }
     BoxWithConstraints(
